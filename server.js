@@ -8848,7 +8848,10 @@ http
           const token = String(b.token || "").trim();
           if (!token) return send(400, { ok: false, error: "пустой токен" });
           const who = await INSTA.me(token);
-          if (String(who.username || "").toLowerCase() !== "openschool_kz") return send(400, { ok: false, error: "это токен не @openschool_kz" });
+          // 29.11: страница переименована в @ent_quiz_kz; старое имя openschool_kz свободно — по нему не пускаем, только новое имя или тот же id
+          const prev = (await db.instaAccounts()).find((x) => x.acc === "openschool") || {};
+          const sameId = prev.ig_user_id && String(prev.ig_user_id) === String(who.user_id || who.id);
+          if (String(who.username || "").toLowerCase() !== "ent_quiz_kz" && !sameId) return send(400, { ok: false, error: "это токен не @ent_quiz_kz" });
           let tok = token, exp = new Date(Date.now() + 60 * 86400e3);
           try { const r = await INSTA.refreshToken(token); if (r.token) { tok = r.token; exp = new Date(Date.now() + (Number(r.expiresIn) || 5184000) * 1000); } } catch { /* продлим позже */ }
           await db.instaAccountSet("openschool", { token: tok, ig_user_id: String(who.user_id || who.id), username: who.username || null, token_exp: exp });
@@ -8860,7 +8863,7 @@ http
         const a = (await db.instaAccounts()).find((x) => x.acc === "openschool") || {};
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
         res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Open School · Instagram</title>' +
-          '<body style="font:16px system-ui;max-width:560px;margin:40px auto;padding:0 16px"><h2>@openschool_kz — подключение</h2>' +
+          '<body style="font:16px system-ui;max-width:560px;margin:40px auto;padding:0 16px"><h2>@ent_quiz_kz — подключение</h2>' +
           '<p>Сейчас: <b>' + (a.token ? "подключён @" + String(a.username || "").replace(/[^A-Za-z0-9_.]/g, "") + ", токен до " + (a.token_exp ? new Date(a.token_exp).toISOString().slice(0, 10) : "?") : "не подключён") + '</b></p>' +
           '<p>Вставьте токен из Meta-кабинета (Instagram → «Сгенерировать маркер») и нажмите «Сохранить».</p>' +
           '<textarea id="t" rows="5" style="width:100%;font:13px monospace" placeholder="IGAA…"></textarea><p><button id="b" style="font-size:16px;padding:10px 18px">Сохранить</button> <span id="r"></span></p>' +
