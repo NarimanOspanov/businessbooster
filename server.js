@@ -6668,7 +6668,7 @@ async function instaNarimanTap(acct, igsid, cid) {
     if (cid) await db.instaCommentEventSet(cid, "asked", "промпты: ждём подписку").catch(() => {});
     return;
   }
-  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате.");
+  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате. Вместо девушки на скутере может быть что угодно: просто опиши в промпте свою сцену.");
   if (cid) await db.instaCommentEventSet(cid, "sent", "промпты отправлены").catch(() => {});
 }
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) {
