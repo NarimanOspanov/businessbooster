@@ -6653,6 +6653,28 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
   } catch (err) { console.log("[insta-hook] openschool: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
 }
 
+// @nariman_ovv (30.11.2026): «+» под роликом, в подписи которого есть «Claude», → в директ ссылка на промпты
+// «10 стилей анимации Claude». Под другими постами молчим. Одному человеку под роликом — один раз.
+const NARIMAN_PROMPTS = "https://claude.ai/artifact/NqEN8P39KkW4CDwMFQ1ZQx";
+async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) {
+  if (!INSTA.isPlus(text) && !/промпт|prompt|стил/i.test(text)) { await db.instaCommentEventSet(cid, "skipped", "не «+»").catch(() => {}); return; }
+  if (!cfg.reply) return;
+  if (!verified) { await db.instaCommentEventSet(cid, "skipped", "не задан секрет приложения").catch(() => {}); return; }
+  if (mediaId && await db.instaCommentAnswered(mediaId, uname, cid).catch(() => false)) { await db.instaCommentEventSet(cid, "skipped", "уже отвечали").catch(() => {}); return; }
+  let caption = "";
+  if (mediaId) try {
+    const r = await fetch("https://graph.instagram.com/v23.0/" + encodeURIComponent(mediaId) + "?fields=caption&access_token=" + encodeURIComponent(acct.token));
+    caption = ((await r.json()) || {}).caption || "";
+  } catch { /* без подписи не знаем, что за ролик */ }
+  if (!/claude|клод/i.test(caption)) { await db.instaCommentEventSet(cid, "skipped", "ролик не про Claude").catch(() => {}); return; }
+  const msg = "Привет! Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nВставь любой в claude.ai — анимация появится прямо в чате.";
+  try {
+    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, msg);
+    await INSTA.replyComment(cid, acct.token, "Отправил в директ 📩 Если не видно, загляни в «Запросы»").catch(() => {});
+    await db.instaCommentEventSet(cid, "replied", "промпты Claude").catch(() => {});
+  } catch (err) { console.log("[insta-hook] nariman: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
+}
+
 async function instaHookComment(e, v, accs, cfg, verified) {
   // Комментарий под рекламой приходит с id рекламного поста (media_product_type
   // AD); наш пост — в original_media_id. Без этого «+» под рекламой терялись
@@ -6668,6 +6690,7 @@ async function instaHookComment(e, v, accs, cfg, verified) {
   const fresh = await db.instaCommentEventAdd({ commentId: cid, acc: acct.acc, mediaId: mediaId, username: uname, text: text, status: "seen" }).catch(() => false);
   if (!fresh) return; // повтор события — уже обработали
   if (acct.acc === "openschool") return instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verified);
+  if (acct.acc === "nariman") return instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified);
   // Бесплатная консультация: слово «консультация» под любым нашим постом или
   // любой комментарий под постом-приманкой (app_config insta.consult_posts —
   // id постов через запятую).
@@ -8837,10 +8860,12 @@ http
       return;
     }
 
-    // Instagram @openschool_kz: страница, куда владелец вставляет токен из Meta-кабинета (ключ — как у страниц Крыши).
-    // Токен сразу продлевается и ложится в dbo.insta_accounts (acc = 'openschool'), наружу не отдаётся.
-    if (urlPath === "/api/os/insta") {
-      // без ключа: сам токен подтверждает владельца — принимаем только токен аккаунта openschool_kz
+    // Instagram: страница, куда владелец вставляет токен из Meta-кабинета (сам токен подтверждает владельца —
+    // принимаем только токен нужного аккаунта или того же id). Токен сразу продлевается и ложится в
+    // dbo.insta_accounts, наружу не отдаётся. /api/os/insta — @ent_quiz_kz (acc openschool), /api/me/insta — @nariman_ovv (acc nariman, 30.11.2026).
+    const IG_CONNECT = { "/api/os/insta": { acc: "openschool", user: "ent_quiz_kz" }, "/api/me/insta": { acc: "nariman", user: "nariman_ovv" } };
+    if (IG_CONNECT[urlPath]) {
+      const C = IG_CONNECT[urlPath];
       const send = (code, obj) => { res.writeHead(code, { "Content-Type": MIME[".json"], "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
       if (req.method === "POST") {
         (async () => {
@@ -8848,26 +8873,29 @@ http
           const token = String(b.token || "").trim();
           if (!token) return send(400, { ok: false, error: "пустой токен" });
           const who = await INSTA.me(token);
-          // 29.11: страница переименована в @ent_quiz_kz; старое имя openschool_kz свободно — по нему не пускаем, только новое имя или тот же id
-          const prev = (await db.instaAccounts()).find((x) => x.acc === "openschool") || {};
+          // старое имя страницы могли освободить — по имени пускаем только текущее, либо тот же id
+          const prev = (await db.instaAccounts()).find((x) => x.acc === C.acc) || {};
           const sameId = prev.ig_user_id && String(prev.ig_user_id) === String(who.user_id || who.id);
-          if (String(who.username || "").toLowerCase() !== "ent_quiz_kz" && !sameId) return send(400, { ok: false, error: "это токен не @ent_quiz_kz" });
+          if (String(who.username || "").toLowerCase() !== C.user && !sameId) return send(400, { ok: false, error: "это токен не @" + C.user });
           let tok = token, exp = new Date(Date.now() + 60 * 86400e3);
           try { const r = await INSTA.refreshToken(token); if (r.token) { tok = r.token; exp = new Date(Date.now() + (Number(r.expiresIn) || 5184000) * 1000); } } catch { /* продлим позже */ }
-          await db.instaAccountSet("openschool", { token: tok, ig_user_id: String(who.user_id || who.id), username: who.username || null, token_exp: exp });
-          send(200, { ok: true, username: who.username || null });
+          await db.instaAccountSet(C.acc, { token: tok, ig_user_id: String(who.user_id || who.id), username: who.username || null, token_exp: exp });
+          // подписка аккаунта на события комментариев и сообщений (если уже подписан — не мешает)
+          let sub = null;
+          try { const r = await fetch("https://graph.instagram.com/v23.0/me/subscribed_apps?subscribed_fields=comments,messages&access_token=" + encodeURIComponent(tok), { method: "POST" }); sub = (await r.json()).success === true; } catch { sub = false; }
+          send(200, { ok: true, username: who.username || null, subscribed: sub });
         })().catch((e) => send(500, { ok: false, error: String(e.message).slice(0, 200) }));
         return;
       }
       (async () => {
-        const a = (await db.instaAccounts()).find((x) => x.acc === "openschool") || {};
+        const a = (await db.instaAccounts()).find((x) => x.acc === C.acc) || {};
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-        res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Open School · Instagram</title>' +
-          '<body style="font:16px system-ui;max-width:560px;margin:40px auto;padding:0 16px"><h2>@ent_quiz_kz — подключение</h2>' +
+        res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Instagram · подключение</title>' +
+          '<body style="font:16px system-ui;max-width:560px;margin:40px auto;padding:0 16px"><h2>@' + C.user + ' — подключение</h2>' +
           '<p>Сейчас: <b>' + (a.token ? "подключён @" + String(a.username || "").replace(/[^A-Za-z0-9_.]/g, "") + ", токен до " + (a.token_exp ? new Date(a.token_exp).toISOString().slice(0, 10) : "?") : "не подключён") + '</b></p>' +
           '<p>Вставьте токен из Meta-кабинета (Instagram → «Сгенерировать маркер») и нажмите «Сохранить».</p>' +
           '<textarea id="t" rows="5" style="width:100%;font:13px monospace" placeholder="IGAA…"></textarea><p><button id="b" style="font-size:16px;padding:10px 18px">Сохранить</button> <span id="r"></span></p>' +
-          '<script>document.getElementById("b").onclick=async()=>{const r=document.getElementById("r");r.textContent="…";try{const x=await fetch(location.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:document.getElementById("t").value})});const j=await x.json();r.textContent=j.ok?"Готово: подключён @"+j.username:"Ошибка: "+j.error;if(j.ok)document.getElementById("t").value="";}catch(e){r.textContent="Ошибка сети";}};</script></body>');
+          '<script>document.getElementById("b").onclick=async()=>{const r=document.getElementById("r");r.textContent="…";try{const x=await fetch(location.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:document.getElementById("t").value})});const j=await x.json();r.textContent=j.ok?"Готово: подключён @"+j.username+(j.subscribed===false?" (подписку на комментарии включите в Meta-кабинете)":""):"Ошибка: "+j.error;if(j.ok)document.getElementById("t").value="";}catch(e){r.textContent="Ошибка сети";}};</script></body>');
       })().catch((e) => { try { res.writeHead(500); res.end(String(e.message).slice(0, 200)); } catch { /* уже ответили */ } });
       return;
     }
