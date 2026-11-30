@@ -6656,7 +6656,7 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
 // @nariman_ovv (30.11.2026): «+» под роликом, в подписи которого есть «Claude», → в директ ссылка на промпты
 // «10 стилей анимации Claude». Под другими постами молчим. Одному человеку под роликом — один раз.
 // Ссылку отдаём только подписчикам: сначала кнопка «Получить промпты», по нажатию проверяем подписку (instaNarimanTap).
-const NARIMAN_PROMPTS = "https://saudager.ai/claude/";
+const NARIMAN_PROMPTS = "https://docs.google.com/document/d/13H9qvKyCdNCEbYH9nBtGZeyqTbe6pY1WeMqvqNdK84I/view";
 // Нажатие кнопки (payload NPR:<комментарий>) или текст «промпты/подписался/+» в директе @nariman_ovv.
 async function instaNarimanTap(acct, igsid, cid) {
   let follows = false;
