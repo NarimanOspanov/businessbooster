@@ -6655,7 +6655,22 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
 
 // @nariman_ovv (30.11.2026): «+» под роликом, в подписи которого есть «Claude», → в директ ссылка на промпты
 // «10 стилей анимации Claude». Под другими постами молчим. Одному человеку под роликом — один раз.
-const NARIMAN_PROMPTS = "https://claude.ai/artifact/NqEN8P39KkW4CDwMFQ1ZQx";
+// Ссылку отдаём только подписчикам: сначала кнопка «Получить промпты», по нажатию проверяем подписку (instaNarimanTap).
+const NARIMAN_PROMPTS = "https://saudager.ai/claude/";
+// Нажатие кнопки (payload NPR:<комментарий>) или текст «промпты/подписался/+» в директе @nariman_ovv.
+async function instaNarimanTap(acct, igsid, cid) {
+  let follows = false;
+  try { follows = (await INSTA.userFollows(igsid, acct.token)).follows; } catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); }
+  if (!follows) {
+    await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
+      "Промпты — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя → «Подписаться») и вернись сюда 👇",
+      "NPR:" + (cid || "x"), "Я подписался ✅");
+    if (cid) await db.instaCommentEventSet(cid, "asked", "промпты: ждём подписку").catch(() => {});
+    return;
+  }
+  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате.");
+  if (cid) await db.instaCommentEventSet(cid, "sent", "промпты отправлены").catch(() => {});
+}
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) {
   if (!INSTA.isPlus(text) && !/промпт|prompt|стил/i.test(text)) { await db.instaCommentEventSet(cid, "skipped", "не «+»").catch(() => {}); return; }
   if (!cfg.reply) return;
@@ -6667,9 +6682,9 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) 
     caption = ((await r.json()) || {}).caption || "";
   } catch { /* без подписи не знаем, что за ролик */ }
   if (!/claude|клод/i.test(caption)) { await db.instaCommentEventSet(cid, "skipped", "ролик не про Claude").catch(() => {}); return; }
-  const msg = "Привет! Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nВставь любой в claude.ai — анимация появится прямо в чате.";
+  const msg = "Привет! 10 промптов «Стили анимации Claude» готовы. Нажми кнопку ниже — пришлю ссылку 👇";
   try {
-    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, msg);
+    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, msg, "NPR:" + cid, "Получить промпты");
     await INSTA.replyComment(cid, acct.token, "Отправил в директ 📩 Если не видно, загляни в «Запросы»").catch(() => {});
     await db.instaCommentEventSet(cid, "replied", "промпты Claude").catch(() => {});
   } catch (err) { console.log("[insta-hook] nariman: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
@@ -6782,6 +6797,14 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   if (!cfg.reply || !verified) return;
   const igsid = String(m.sender.id);
   const payload = (msg.quick_reply && msg.quick_reply.payload) || "";
+  // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
+  const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
+  if (nAcct && nAcct.token && (/^NPR:/.test(payload) || /промпт|подписал|^\s*(\+|➕|плюс)/i.test(String(msg.text || "")))) {
+    const c = /^NPR:\d+$/.test(payload) ? payload.slice(4) : null;
+    if (c) await db.instaCommentEventTap(c).catch(() => {});
+    await instaNarimanTap(nAcct, igsid, c);
+    return;
+  }
   // «Ещё квартиры рядом» после номера.
   if (/^MORE:/.test(payload)) {
     const ev0 = await db.instaCommentEventGet(payload.slice(5));
