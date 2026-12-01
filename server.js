@@ -12142,8 +12142,11 @@ p{color:#cfd6e4;font-size:17px;line-height:1.5}a{display:inline-block;margin-top
       // демо-лабораторка: плашка «это демо, остальное — по «+» под постом»
       if (type === MIME[".html"] && isDemoHost) {
         // на компьютере сверху по центру (там свободно), на телефоне внизу — сверху она закрывала шапку
-        const pill = `<style>#os-demo{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:2147483000;background:#ffb547;color:#0b1019;font:800 13px/1.25 system-ui,'Segoe UI',Arial,sans-serif;padding:8px 16px;border-radius:999px;box-shadow:0 6px 20px #0006;white-space:nowrap}
-@media (max-width:600px){#os-demo{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:14px;transform:none;font-size:12px;padding:7px 13px}}</style><div id="os-demo">Демо · все 170 лабораторий — «+» под постом</div>`;
+        const wa = "https://wa.me/77029410625?text=" + encodeURIComponent("Здравствуйте! Хочу доступ ко всем темам Open School");
+        const pill = `<style>#os-demo{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:2147483000;background:#ffb547;color:#0b1019;font:800 13px/1.3 system-ui,'Segoe UI',Arial,sans-serif;padding:8px 18px;border-radius:999px;box-shadow:0 6px 20px #0006;white-space:nowrap;text-align:center}
+#os-demo a{color:#0b1019;text-decoration:underline}
+@media (max-width:600px){#os-demo{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:12px;right:96px;transform:none;font-size:12px;padding:8px 12px;border-radius:16px;white-space:normal;text-align:left}}</style>
+<div id="os-demo">Доступ ко всем темам всех предметов: «+» под постом или <a href="${wa}" target="_blank" rel="noopener">напишите в WhatsApp</a></div>`;
         data = Buffer.from(String(data).replace(/<\/body>/i, pill + "</body>"));
       }
       // HTML всегда сверяем с сервером: после выкладки ученик сразу получает новую страницу, а не копию из кэша браузера
