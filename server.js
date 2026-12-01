@@ -12079,6 +12079,27 @@ http
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
       return;
     }
+    // Демо для поста в LinkedIn (01.12.2026): на служебном адресе Azure открыта только одна лабораторка
+    // «Электрические цепи» (сразу в 3D). Остальные страницы — заглушка «поставь + под постом», ссылку на всю
+    // школу присылаем в личку. API не трогаем: лекция, озвучка и задания в лабораторке работают как обычно.
+    const isDemoHost = /\.azurewebsites\.net$/i.test(String(req.headers.host || "").split(":")[0]);
+    if (isDemoHost) {
+      const ext = path.extname(urlPath).toLowerCase();
+      const isPage = !ext || ext === ".html" || ext === ".htm";
+      if (isPage && !/^\/labs\/phys-circuits(\/(index\.html)?)?$/.test(urlPath)) {
+        const lab = "/labs/phys-circuits/?l=1&view=3d&lang=ru";
+        const body = urlPath === "/" ? `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${lab}"><script>location.replace(${JSON.stringify(lab)})</script>`
+          : `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open School · демо</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1019;color:#fff;font-family:system-ui,'Segoe UI',Arial,sans-serif;padding:24px;box-sizing:border-box}
+.c{max-width:520px;text-align:center}.k{color:#9fb0c8;font-weight:700;letter-spacing:2px;font-size:14px}h1{font-size:30px;line-height:1.2;margin:14px 0}h1 i{font-style:normal;color:#ffb547}
+p{color:#cfd6e4;font-size:17px;line-height:1.5}a{display:inline-block;margin-top:18px;background:#ffb547;color:#0b1019;font-weight:800;text-decoration:none;padding:14px 26px;border-radius:999px}</style></head>
+<body><div class="c"><div class="k">OPEN SCHOOL · ДЕМО</div><h1>Это закрытая часть.<br><i>Откроем её для вас</i></h1>
+<p>В демо доступна одна лаборатория — «Электрические цепи». Чтобы открыть все 637 уроков и 170 лабораторий по физике, химии, математике, биологии и информатике, поставьте «+» под постом в LinkedIn — пришлю ссылку в личку.</p>
+<a href="${lab}">← Вернуться к лаборатории</a></div></body></html>`;
+        res.writeHead(200, { "Content-Type": MIME[".html"], "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }).end(body);
+        return;
+      }
+    }
     let staticPath = urlPath;
     if (urlPath === "/" && !isReceptionHost) staticPath = "/physics/";
     if (urlPath === "/reception" || urlPath === "/reception/") staticPath = "/";
@@ -12117,7 +12138,12 @@ http
       }
       const type = MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream";
       // главная и интерактивные уроки: canonical на openschool.work и ссылка на открытый конспект темы
-      if (type === MIME[".html"] && !isReceptionHost) { try { data = LEARN.decorate(urlPath, data); } catch (e) { /* без canonical */ } }
+      if (type === MIME[".html"] && !isReceptionHost && !isDemoHost) { try { data = LEARN.decorate(urlPath, data); } catch (e) { /* без canonical */ } }
+      // демо-лабораторка: плашка «это демо, остальное — по «+» под постом»
+      if (type === MIME[".html"] && isDemoHost) {
+        const pill = `<div id="os-demo" style="position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:2147483000;background:#ffb547;color:#0b1019;font:800 13px/1.2 system-ui,'Segoe UI',Arial,sans-serif;padding:8px 16px;border-radius:999px;box-shadow:0 6px 20px #0006;max-width:92vw;text-align:center">Демо · 1 из 170 лабораторий. Все уроки — поставьте «+» под постом</div>`;
+        data = Buffer.from(String(data).replace(/<\/body>/i, pill + "</body>"));
+      }
       // HTML всегда сверяем с сервером: после выкладки ученик сразу получает новую страницу, а не копию из кэша браузера
       res.writeHead(200, type === MIME[".html"] ? { "Content-Type": type, "Cache-Control": "no-cache" } : { "Content-Type": type }).end(data);
     });

@@ -40,7 +40,11 @@
   place();
 
   let mode = 'scheme', R = null, loading = null;
-  try { if (localStorage.getItem('luch-real') === '1') setTimeout(() => setMode('real'), 0); } catch (e) {}
+  // ?view=3d в ссылке (например, из поста) открывает сразу «Как в жизни»; ?view=2d — схему
+  try {
+    const v = new URLSearchParams(location.search).get('view');
+    if (v === '3d' || (v !== '2d' && localStorage.getItem('luch-real') === '1')) setTimeout(() => setMode('real'), 0);
+  } catch (e) {}
   tog.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v, true); });
   function setMode(m, user) {
     mode = m;
