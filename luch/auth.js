@@ -3,8 +3,9 @@
 (() => {
   if (window.LuchAuth) return;
   const FRAMED = window.top !== window; // превью урока внутри аудиогида — ничего не пишем в историю
-  const PK = 'pk_test_dXNhYmxlLWJhc2lsaXNrLTY0OTcuY2xlcmsuYWNjb3VudHMuZGV2JA';
-  const FAPI = 'https://usable-basilisk-6497.clerk.accounts.dev';
+  // 01.12.2026: боевой инстанс Clerk на openschool.work (был тестовый usable-basilisk-6497 с плашкой «Development mode»)
+  const PK = 'pk_live_Y2xlcmsub3BlbnNjaG9vbC53b3JrJA';
+  const FAPI = 'https://clerk.openschool.work';
   const RU = 'https://cdn.jsdelivr.net/npm/@clerk/localizations@4.24.1/dist/ru-RU.mjs';
   // какие ключи localStorage — это прогресс ученика (тот же список проверяет сервер)
   const KEY_RE = /^(luch-(phys|chem|bio|math|cs)-[a-z0-9-]{2,30}|oe-learn:\/labs\/[a-z0-9-]{2,40}\/:\d{1,2}|oe-start:\/labs\/[a-z0-9-]{2,40}\/:\d{1,2})$/;
