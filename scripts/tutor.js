@@ -422,7 +422,9 @@ function handleTts(req, res, { readBody, clientIp }) {
   (async () => {
     let b = {};
     try { b = JSON.parse(await readBody(req)) || {}; } catch { return fail(400, "bad json"); }
-    const text = String(b.text || "").replace(/[*_`#]/g, "").trim().slice(0, 700);
+    // раздел лекции бывает до ~950 знаков: при старом пределе 700 голос обрывался посреди фразы (9% разделов).
+    // Тексты до 700 знаков дают тот же ключ кэша, что и раньше — готовая озвучка не теряется.
+    const text = String(b.text || "").replace(/[*_`#]/g, "").trim().slice(0, 1200);
     if (!text) return fail(400, "нужен текст");
     if (!voiceAllowed(clientIp(req))) return fail(429, "слишком много запросов");
     try {
