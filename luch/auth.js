@@ -246,6 +246,36 @@
     let watch = 0;
     A.openSignIn = () => { clerk.openSignIn({}); clearInterval(watch); const t0 = Date.now(); watch = setInterval(() => { sync(); if (A.user || Date.now() - t0 > 600e3) clearInterval(watch); }, 1000); };
     addEventListener('focus', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+    gate(); document.addEventListener('luch-auth', gate);
+  }
+
+  // ---------- урок только после входа (01.12.2026, реклама в LinkedIn) ----------
+  // Карта предметов и конспекты открыты всем, а сам урок (/labs/<тема>/) — после регистрации.
+  // Не закрываем: поисковых роботов, демо на *.azurewebsites.net (одна лабораторка без входа для поста),
+  // ссылки из директа Instagram (?from=ig — там обещан бесплатный урок) и превью внутри аудиогида.
+  const GATE_OFF = FRAMED || /bot|crawl|spider|slurp|yandex|google|bing|lighthouse/i.test(navigator.userAgent || '') ||
+    /\.azurewebsites\.net$/i.test(location.hostname) || !/^\/labs\/[a-z0-9-]+\/?$/.test(location.pathname) ||
+    (() => { try { if (new URLSearchParams(location.search).get('from') === 'ig') { sessionStorage.setItem('oe-from-ig', '1'); return true; } return sessionStorage.getItem('oe-from-ig') === '1'; } catch (e) { return false; } })();
+  function gate() {
+    const old = document.querySelector('.oe-gate');
+    if (GATE_OFF || !clerk || A.user) { if (old) { old.remove(); document.documentElement.style.overflow = ''; } return; }
+    if (old) return;
+    const kk = window.LuchI18n && window.LuchI18n.lang === 'kk';
+    const t = kk ? { k: 'OPEN SCHOOL · ТЕГІН', h: 'Сабақты бастау үшін тіркеліңіз', p: 'Бұл тегін және бір минут алады. Прогресс сақталады және кез келген құрылғыда болады.', up: 'Тіркелу', in: 'Аккаунтым бар — кіру', map: '← Пәндер картасына' }
+      : { k: 'OPEN SCHOOL · БЕСПЛАТНО', h: 'Чтобы начать урок, зарегистрируйтесь', p: 'Это бесплатно и займёт минуту. Прогресс сохранится и будет на любом устройстве.', up: 'Зарегистрироваться', in: 'Уже есть аккаунт — войти', map: '← К карте предметов' };
+    const g = document.createElement('div'); g.className = 'oe-gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.dataset.noi18n = '';
+    g.innerHTML = `<style>.oe-gate{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:20px;background:rgba(8,12,20,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+      .oe-gate .c{max-width:420px;width:100%;background:#151d2c;border:1px solid #2a3650;border-radius:22px;padding:28px 24px;text-align:center;color:#e8ecf4;font-family:inherit;box-shadow:0 30px 60px -20px #000}
+      .oe-gate .k{font:700 12px/1 inherit;letter-spacing:.14em;color:#ffb347}.oe-gate h3{font-size:23px;line-height:1.25;margin:12px 0 10px}.oe-gate p{color:#aab6ca;font-size:15px;line-height:1.5;margin:0 0 20px}
+      .oe-gate button,.oe-gate a{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:14px;border-radius:999px;font:700 15px/1.2 inherit;margin-top:10px}
+      .oe-gate .up{background:#ff9f1c;color:#1b1206}.oe-gate .in{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}.oe-gate .map{color:#8b96ad;font-weight:600;font-size:14px}</style>
+      <div class="c"><div class="k">${t.k}</div><h3>${t.h}</h3><p>${t.p}</p>
+      <button type="button" class="up">${t.up}</button><button type="button" class="in">${t.in}</button><a class="map" href="/">${t.map}</a></div>`;
+    g.querySelector('.up').onclick = () => { try { clerk.openSignUp({}); } catch (e) { A.openSignIn(); } };
+    g.querySelector('.in').onclick = () => A.openSignIn();
+    document.body.appendChild(g); document.documentElement.style.overflow = 'hidden';
+    // после регистрации Clerk может не прислать событие сразу — сверяемся сами
+    const iv = setInterval(() => { if (clerk.user) { A.user = clerk.user; paint(); gate(); clearInterval(iv); } }, 1000);
   }
   boot().catch(e => { A.ready = true; console.warn('[auth]', e && e.message); });
 })();

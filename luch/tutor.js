@@ -21,7 +21,8 @@
   // по умолчанию — казахский (большинство учеников сдают ЕНТ на казахском); поисковым роботам — русский оригинал страницы,
   // как указано в hreflang (казахские версии для поиска — открытые конспекты /kk/learn/)
   const BOT = /bot|crawl|spider|slurp|yandex|google|bing|lighthouse|headless/i.test(navigator.userAgent || '');
-  const DEF = BOT ? 'ru' : 'kk';
+  // 01.12.2026, на время рекламы в LinkedIn: по умолчанию русский (было: людям — казахский). Вернуть — 'kk' вместо 'ru' ниже.
+  const DEF = BOT ? 'ru' : 'ru';
   let lang = LANGS.some(l => l[0] === fromUrl) ? fromUrl : (LANGS_ON ? (store.get('luch-lang') || DEF) : 'ru');
   if (!LANGS.some(l => l[0] === lang)) lang = 'ru';
   if (fromUrl) store.set('luch-lang', lang);
