@@ -106,7 +106,8 @@
   }
   const lessonTitle = () => { const h = P('overview') && P('overview').querySelector('h2'); return h ? h.textContent.trim() : ''; };
   const lessonUrl = () => { const l = window.LuchI18n && window.LuchI18n.lang; return location.origin + location.pathname + '?l=' + (lessonIdx() + 1) + (l && l !== 'ru' ? '&lang=' + l : ''); };
-  function syncUrl() { try { history.replaceState(null, '', location.pathname + '?l=' + (lessonIdx() + 1) + location.hash); } catch (e) {} }
+  // ?view=3d (вид опыта из ссылки) сохраняем: его читает real3d.js, а он может стартовать уже после этой перезаписи адреса
+  function syncUrl() { try { const v = new URLSearchParams(location.search).get('view'); history.replaceState(null, '', location.pathname + '?l=' + (lessonIdx() + 1) + (v ? '&view=' + encodeURIComponent(v) : '') + location.hash); } catch (e) {} }
   // открыть урок из ссылки ?l=N
   const want = parseInt(new URLSearchParams(location.search).get('l'), 10);
   if (want > 0) {
