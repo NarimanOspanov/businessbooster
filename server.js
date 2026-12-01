@@ -6672,7 +6672,7 @@ async function instaNarimanTap(acct, igsid, cid) {
   if (cid) await db.instaCommentEventSet(cid, "sent", "промпты отправлены").catch(() => {});
 }
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) {
-  if (!INSTA.isPlus(text) && !/промпт|prompt|стил/i.test(text)) { await db.instaCommentEventSet(cid, "skipped", "не «+»").catch(() => {}); return; }
+  if (!INSTA.isPlus(text) && !/пром(п)?т|prom(p)?t|стил/i.test(text)) { await db.instaCommentEventSet(cid, "skipped", "не «+»").catch(() => {}); return; }
   if (!cfg.reply) return;
   if (!verified) { await db.instaCommentEventSet(cid, "skipped", "не задан секрет приложения").catch(() => {}); return; }
   if (mediaId && await db.instaCommentAnswered(mediaId, uname, cid).catch(() => false)) { await db.instaCommentEventSet(cid, "skipped", "уже отвечали").catch(() => {}); return; }
@@ -6799,7 +6799,7 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   const payload = (msg.quick_reply && msg.quick_reply.payload) || "";
   // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
   const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
-  if (nAcct && nAcct.token && (/^NPR:/.test(payload) || /промпт|подписал|^\s*(\+|➕|плюс)/i.test(String(msg.text || "")))) {
+  if (nAcct && nAcct.token && (/^NPR:/.test(payload) || /пром(п)?т|prom(p)?t|подписал|^\s*(\+|➕|плюс)/i.test(String(msg.text || "")))) {
     const c = /^NPR:\d+$/.test(payload) ? payload.slice(4) : null;
     if (c) await db.instaCommentEventTap(c).catch(() => {});
     await instaNarimanTap(nAcct, igsid, c);
