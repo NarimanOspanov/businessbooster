@@ -324,15 +324,36 @@
   .ls-tplay{pointer-events:auto;position:relative;z-index:2;display:inline-flex;align-items:center;gap:7px;margin:4px 0 6px;padding:5px 11px 5px 5px;border-radius:999px;border:1px solid var(--accent,#ffb547);background:rgba(255,181,71,.1);color:var(--fg,#e8ecf4);font:600 12.5px/1.2 var(--font-body,"Golos Text",sans-serif);cursor:pointer;white-space:nowrap;max-width:100%}
   .ls-tplay i{width:22px;height:22px;border-radius:50%;background:var(--accent,#ffb547);color:#0b1019;display:grid;place-items:center;font-style:normal;font-size:10px;padding-left:2px}
   .ls-tplay:hover{background:rgba(255,181,71,.2)}`;
+  css2.textContent += `
+  .ls-story.vid{padding:0;overflow:hidden}
+  .ls-story .vplay{display:block;padding:0}
+  .ls-story .vplay .pv{position:relative;display:block;aspect-ratio:16/9;background:radial-gradient(120% 90% at 30% 20%,#2a3a5c,#121a28 70%);overflow:hidden}
+  .ls-story .vplay .pv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
+  .ls-story .vplay:hover .pv img{transform:scale(1.04)}
+  .ls-story .vplay .pv:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 40%,rgba(0,0,0,.45))}
+  .ls-story .vplay .pvt{position:absolute;left:16px;right:16px;bottom:16px;font:700 19px/1.2 var(--font-display,var(--font-body,sans-serif));color:#fff;z-index:1}
+  .ls-story .vplay .pv.has .pvt{display:none}
+  .ls-story .vplay .pv i{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;font-size:22px;padding-left:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform .2s}
+  .ls-story .vplay:hover .pv i{transform:translate(-50%,-50%) scale(1.08)}
+  .ls-story .vplay .pvb{position:absolute;z-index:2;left:10px;top:10px;padding:4px 9px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 11px/1.2 var(--font-mono,monospace);letter-spacing:.08em;text-transform:uppercase}
+  .ls-story .vplay .pvc{display:block;padding:11px 14px 13px}
+  .ls-ovt{display:none;margin:12px 16px 0;padding:0;background:none;border:0;color:var(--muted,#8b96ad);font:600 13px/1.3 var(--font-body,sans-serif);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  html:not(.ls-m)[data-lsg="theory"] .ls-ovt{display:block}
+  .ls-ovt:has(+ #pane-overview[hidden]){display:none!important}
+  html:not(.ls-m)[data-lsg="theory"] #pane-overview:not(.ls-open){display:none}`;
   document.head.appendChild(css2);
   const story = document.createElement('div'); story.className = 'ls-story';
   sub.after(story);
+  // длинный текст урока на компьютере свёрнут: главное — видеолекция; текст — по кнопке (02.12.2026)
+  const ovt = document.createElement('button'); ovt.type = 'button'; ovt.className = 'ls-ovt';
+  if (P('overview')) { P('overview').before(ovt); ovt.addEventListener('click', () => { const o = P('overview').classList.toggle('ls-open'); paintOvt(); if (o) P('overview').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }
   const LANG2 = (window.LuchI18n && window.LuchI18n.lang) || 'ru';
   // подписи внутри блоков без автоперевода (data-noi18n: там казахский текст лекции и теста из базы)
   const KKL = {"Формулы урока":"Сабақтың формулалары","Перейти к другому уроку?":"Басқа сабаққа өтесіз бе?","Сейчас открыт урок «{t}». Перейти к уроку {n}{n2}?":"Қазір «{t}» сабағы ашық. {n}-сабаққа{n2} өтесіз бе?","Перейти":"Өту","Остаться":"Қалу","Готовлю лекцию":"Дәрісті дайындап жатырмын","Пока готовлю — знаете ли вы?":"Дайындап жатқанда — білесіз бе?","Минутку":"Бір минут","Сейчас будет лекция с картинками: что это, зачем нужно, как работает и немного истории.":"Қазір суреттері бар дәріс басталады: бұл не, не үшін керек, қалай жұмыс істейді және аздап тарих.","Закрепим · вопрос ":"Бекітейік · сұрақ ","Закрепим · ":"Бекітейік · ","Закрепили · ":"Бекіттік · ","Готовлю вопросы по уроку…":"Сабақ бойынша сұрақтарды дайындап жатырмын…","Верно!":"Дұрыс!","Не совсем.":"Толық емес.","Следующий вопрос →":"Келесі сұрақ →","Отлично! Всё понял 🎉":"Керемет! Бәрін түсіндің 🎉","Хорошо! Почти без ошибок.":"Жақсы! Қатесіз дерлік.","Есть над чем подумать — спроси наставника, что осталось непонятным.":"Ойланатын нәрсе бар — түсініксіз қалғанын тәлімгерден сұра.","🎤 Разобрать ошибки":"🎤 Қателерді талдау","Дальше →":"Әрі қарай →","Сделать ДЗ":"Үй тапсырмасын орындау","Ещё раз":"Тағы бір рет","Итог":"Қорытынды"," из ":" / "};
   Object.assign(KKL, {"Объяснение закончено":"Түсіндірме аяқталды","Ну что, давай попробуем на практике! Если что-то осталось непонятным — ничего страшного: задай мне любой вопрос, я отвечу. Не переживай.":"Ал енді тәжірибеде байқап көрейік! Бірдеңе түсініксіз қалса, ештеңе етпейді: кез келген сұрақ қой, жауап беремін.","Перейти в лабораторию →":"Зертханаға өту →","Перейти к практике →":"Практикаға өту →","Посмотреть ещё раз":"Қайта көру","Теория":"Теория","Не получилось подготовить лекцию. Попробуйте ещё раз чуть позже.":"Дәрісті дайындау мүмкін болмады. Сәл кейінірек қайталап көріңіз.","Готово, поехали!":"Дайын, бастадық!","Задание":"Тапсырма","Наставник объяснит задание голосом":"Ұстаз тапсырманы дауыспен түсіндіреді"});
   const ENL = {"Формулы урока":"Lesson formulas","Перейти к другому уроку?":"Go to another lesson?","Сейчас открыт урок «{t}». Перейти к уроку {n}{n2}?":"You are on the lesson “{t}”. Go to lesson {n}{n2}?","Перейти":"Go","Остаться":"Stay","Готовлю лекцию":"Preparing the lecture","Пока готовлю — знаете ли вы?":"While it loads — did you know?","Минутку":"Just a moment","Сейчас будет лекция с картинками: что это, зачем нужно, как работает и немного истории.":"Here comes a lecture with pictures: what it is, why it matters, how it works and a bit of history.","Закрепим · вопрос ":"Review · question ","Закрепим · ":"Review · ","Закрепили · ":"Reviewed · ","Готовлю вопросы по уроку…":"Preparing questions for the lesson…","Верно!":"Correct!","Не совсем.":"Not quite.","Следующий вопрос →":"Next question →","Отлично! Всё понял 🎉":"Excellent! You got it all 🎉","Хорошо! Почти без ошибок.":"Good! Almost no mistakes.","Есть над чем подумать — спроси наставника, что осталось непонятным.":"Some things to think over — ask about what is still unclear.","🎤 Разобрать ошибки":"🎤 Go over mistakes","Дальше →":"Next →","Сделать ДЗ":"Do homework","Ещё раз":"Again","Итог":"Result"," из ":" of ","Объяснение закончено":"Explanation finished","Ну что, давай попробуем на практике! Если что-то осталось непонятным — ничего страшного: задай мне любой вопрос, я отвечу. Не переживай.":"Now let's try it in practice! If something is still unclear, that's fine: ask any question and I'll answer.","Перейти в лабораторию →":"Go to the lab →","Перейти к практике →":"Go to practice →","Посмотреть ещё раз":"Watch again","Теория":"Theory","Не получилось подготовить лекцию. Попробуйте ещё раз чуть позже.":"Couldn't prepare the lecture. Please try again a bit later.","Готово, поехали!":"Ready, let's go!","Задание":"Task","Наставник объяснит задание голосом":"The task explained by voice"};
   const L = t => (LANG2 === 'kk' ? KKL[t] : LANG2 === 'en' ? ENL[t] : null) || t;
+  function paintOvt() { if (P('overview')) ovt.textContent = P('overview').classList.contains('ls-open') ? L('Скрыть текст') + ' ▴' : L('Читать текстом') + ' ▾'; }
   // Старые ролики-рилсы (разделы «Механика», «Оптика») больше не показываем: везде одинаково — лекция, потом практика
   const reelBtn = () => null;
   const taskBox = () => [...document.querySelectorAll('[class*="task"]')].find(e => e.offsetParent && !e.closest('.ls-story,.ls-start,#pane-hw,.lt-panel,.lt-tip') && e.getBoundingClientRect().width > 120);
@@ -345,10 +366,22 @@
       .then(r => r.json().then(j => { if (!r.ok || !j.sections) throw new Error(j.error || 'story'); return j; })).catch(e => { delete cache[k]; throw e; });
     return cache[k];
   }
+  // Карточка лекции как превью видео (02.12.2026): картинка из самой лекции, ▶ по центру, плашка «Видеолекция».
+  // Картинки берём только готовые (&cached=1): на превью ничего не дорисовываем. Нет ни одной — тёмная обложка с названием урока.
+  Object.assign(KKL, { 'Смотреть видеолекцию': 'Бейнедәрісті көру', 'Видеолекция': 'Бейнедәріс', 'Урок {n} · картинки, голос и формулы': '{n}-сабақ · суреттер, дауыс және формулалар', 'Читать текстом': 'Мәтінмен оқу', 'Скрыть текст': 'Мәтінді жасыру' });
+  Object.assign(ENL, { 'Смотреть видеолекцию': 'Watch the video lecture', 'Видеолекция': 'Video lecture', 'Урок {n} · картинки, голос и формулы': 'Lesson {n} · pictures, voice and formulas', 'Читать текстом': 'Read as text', 'Скрыть текст': 'Hide text' });
+  let posterGen = 0;
   function storyIdle() {
-    const reel = reelBtn();
-    story.innerHTML = `<button type="button" class="play" data-a="story"><i>▶</i><span><b>Прослушать лекцию</b><small>картинки и голос · теория, формулы и что делать в опыте</small></span></button>` +
+    const reel = reelBtn(), n = lessonIdx() + 1, title = lessonTitle(), gen = ++posterGen;
+    const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    story.classList.add('vid');
+    story.innerHTML = `<button type="button" class="play vplay" data-a="story" aria-label="${esc(L('Смотреть видеолекцию'))}">
+      <span class="pv"><span class="pvt">${esc(title)}</span><img alt="" hidden><span class="pvb">${esc(L('Видеолекция'))}</span><i>▶</i></span>
+      <span class="pvc"><b>${esc(L('Смотреть видеолекцию'))}</b><small>${esc(L('Урок {n} · картинки, голос и формулы').replace('{n}', n))}</small></span></button>` +
       (reel ? `<div class="acts" style="display:flex;gap:6px;margin-top:10px"><button class="ls-btn" data-a="reel">▶ Смотреть видео</button><button class="ls-btn ghost" data-a="story">Прослушать лекцию</button></div>` : '');
+    const img = story.querySelector('.pv img');
+    const tryImg = i => { if (i > 5 || gen !== posterGen) return; const im = new Image(); im.onload = () => { if (gen !== posterGen) return; img.src = im.src; img.hidden = false; story.querySelector('.pv').classList.add('has'); }; im.onerror = () => tryImg(i + 1); im.src = imgUrl(i) + '&cached=1'; };
+    tryImg(0);
   }
   // Плеер «Теории»: картинка на раздел + голос + подпись. Пауза доступна всегда.
   const imgUrl = i => '/api/tutor/story/img?k=' + encodeURIComponent(storyKey() + '|' + LANG2) + '&i=' + i;
@@ -626,7 +659,7 @@
   });
   const syncStory = () => { story.hidden = group !== 'theory'; };
   new MutationObserver(syncStory).observe(bar, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
-  syncStory(); storyIdle();
+  syncStory(); storyIdle(); paintOvt();
 
   // ---------- звук прогресса (18.11.2026) ----------
   // Лаборатории пишут прогресс задания в #taskState: «Подписано: 3 из 9», «найдено: 2 из 3 типов», «✓ Выполнено».
@@ -1103,6 +1136,7 @@
     html.ls-m[data-lsg="theory"] #pane-overview > :not(.lesson-k):not(h2){display:none}
     html.ls-m[data-lsg="theory"] #pane-overview h2{margin-bottom:0}
     html.ls-m[data-lsg="theory"] .ls-story{padding:16px}
+    html.ls-m[data-lsg="theory"] .ls-story.vid{padding:0}
     html.ls-m[data-lsg="theory"] .ls-story .play i{width:52px;height:52px;font-size:19px}
     html.ls-m[data-lsg="theory"] .ls-story .play b{font-size:17px}
     .ls-mth{display:none}

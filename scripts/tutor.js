@@ -835,6 +835,7 @@ function handleStoryImg(req, res, { clientIp }) {
       if (has && !Number(has.n)) { res.writeHead(302, { Location: blob().publicUrl(imgBlobName(sk, i)), "Cache-Control": "public, max-age=86400" }); return res.end(); }
     }
     let v = await imgGet(sk, i);
+    if (!v && u.searchParams.get("cached")) return fail(404, "not cached"); // превью на панели «Теория»: только готовые, не рисуем заново
     if (!v) {
       // русской лекции ещё нет (открывали только на казахском) — рисуем по тексту той, что есть; храним под общим ключом
       const story = (await storyGet(sk)) || (await storyGet(storeKey(key)));
