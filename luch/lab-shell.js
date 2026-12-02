@@ -757,7 +757,7 @@
     w.innerHTML = `<div class="card"><div class="k">${section ? esc(section) + ' · ' : ''}Урок ${n} из ${total}</div><h3>${esc(h)}</h3>
       ${about ? `<p>${esc(about)}</p>` : ''}${list}
       <div class="flow">Лекция → Опыт → Домашнее задание</div>
-      <div class="acts">${reel ? '<button class="ls-btn main" data-a="reel">▶ Смотреть видео</button>' : ''}<button class="ls-btn ${reel ? '' : 'main'}" data-a="story">▶ Прослушать лекцию</button><button class="ls-btn ghost" data-a="practice">${LABN ? 'Перейти в лабораторию' : 'Перейти к практике'}</button></div></div>`;
+      <div class="acts">${reel ? '<button class="ls-btn main" data-a="reel">▶ Смотреть видео</button>' : ''}<button class="ls-btn ${reel ? '' : 'main'}" data-a="story">▶ ${L('Смотреть видеолекцию')}</button><button class="ls-btn ghost" data-a="practice">${LABN ? 'Перейти в лабораторию' : 'Перейти к практике'}</button></div></div>`;
     const close = () => { w.remove(); startShown = false; };
     w.addEventListener('click', e => {
       if (e.target === w) return close();
