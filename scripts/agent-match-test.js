@@ -51,8 +51,9 @@ async function photoCheck(a) {
 (async () => {
   await L.loadRegions().catch(() => {});
   const p = await db.getPool();
-  const top = Number((await p.request({ requestTimeout: 120000 }).query("SELECT MAX(id) m FROM dbo.krisha_list WITH (NOLOCK)")).recordset[0].m);
-  const out = []; let scanned = 0;
+  const top = Number((await p.request().query("SELECT TOP 1 id m FROM dbo.krisha_list WITH (NOLOCK) ORDER BY id DESC")).recordset[0].m);
+  console.log("top id", top);
+  const out = []; let scanned = 0, dbErr = 0;
   for (let id = top; out.length < N && id > top - 15000; id--) {
     scanned++;
     const r = await L.fetchMapObject(id); await sleep(120);
@@ -61,8 +62,14 @@ async function photoCheck(a) {
     if (a.userType === "owner" || a.deal !== "sale" || a.prop !== "flat" || ![2, 3].includes(a.rooms) || a.city !== "almaty") continue;
     const f = (await L.locateFull(a).catch(() => null)) || a;
     if (!f.city) f.city = a.city;
-    const hits = (f.lat == null && !f.complexId) ? null : await db.findListOwners({ deal: f.deal, prop: f.prop, area: f.area, rooms: f.rooms,
-      floor: f.floor, floors: f.floors, complexId: f.complexId, lat: f.lat, lon: f.lon, id: f.id }, 6);
+    // поиск кандидатов в базе иногда упирается в таймаут 60 с при нагрузке — одна повторная попытка, потом пропуск
+    let hits = null;
+    if (!(f.lat == null && !f.complexId)) for (let t = 0; t < 2; t++) {
+      try { hits = await db.findListOwners({ deal: f.deal, prop: f.prop, area: f.area, rooms: f.rooms,
+        floor: f.floor, floors: f.floors, complexId: f.complexId, lat: f.lat, lon: f.lon, id: f.id }, 6); break; }
+      catch (e) { if (t) { dbErr++; console.log("db skip", f.id, e.message); } else await sleep(5000); }
+    }
+    if (out.length % 10 === 9) console.log("picked", out.length + 1, "scanned", scanned);
     out.push({ id: f.id, photos: f.photoUrls || (f.photo1 ? [f.photo1] : []),
       hits: hits && hits.map((h) => ({ id: String(h.id), photos: db.listPhotoUrls(h.photos_c, h.photos_json) })) });
   }
