@@ -12087,7 +12087,7 @@ http
       const ext = path.extname(urlPath).toLowerCase();
       const isPage = !ext || ext === ".html" || ext === ".htm";
       if (isPage && !/^\/labs\/phys-circuits(\/(index\.html)?)?$/.test(urlPath)) {
-        const lab = "/labs/phys-circuits/?l=1&view=3d&lang=ru";
+        const lab = "/labs/phys-circuits/?l=2&view=3d&lang=ru";
         const body = urlPath === "/" ? `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${lab}"><script>location.replace(${JSON.stringify(lab)})</script>`
           : `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open School · демо</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1019;color:#fff;font-family:system-ui,'Segoe UI',Arial,sans-serif;padding:24px;box-sizing:border-box}
