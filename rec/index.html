@@ -50,7 +50,7 @@ body.recording .panel{display:none}#live{position:fixed;left:0;right:0;bottom:0;
   <div id="upst" style="padding:0 16px;color:#ffd43b;font-size:14px;min-height:1.2em"></div><div class="row"><button class="main" id="up">⬆ Отправить Нариману</button><button id="share">Поделиться</button><button id="save">Скачать</button><button class="red" id="again">Ещё дубль</button><button id="close">✕</button></div></div>
 <script>
 // [начало, конец, текст]; время в секундах как в референсе
-const L = [
+let L = [
   [0.0, 2.6, 'Синусты мектепте былай түсіндіру керек еді.'],
   [2.6, 4.4, 'Қабырғаға сүйеулі баспалдақты елестет.'],
   [4.4, 6.5, 'Синус дегеніміз —'],
@@ -70,6 +70,36 @@ const L = [
   [39.1, 41.5, 'баспалдақ өз ұзындығынан жоғары жетпейді.'],
   [41.5, 45.5, 'Ал сегіз метрлік баспалдақ отыз градуста қанша метрге жетеді? Пікірге жаз!'],
 ];
+// Другие тексты: /rec/?s=ai1. Тайминг считается по словам (~2,5 слова в секунду + пауза)
+const SCRIPTS = {
+  ai1: { name: 'ai1', lang: 'ru', title: 'Нариман — ИИ-новости', lines: [
+    'Одна из главных ИИ-компаний мира сама нажала на тормоз.',
+    'Это Anthropic, создатели Claude. Её глава Дарио Амодеи второй раз за осень выпустил эссе о рисках ИИ.',
+    'Главное оттуда, коротко.',
+    'Первое. Обучение следующей большой модели отложили минимум на шесть недель, с ноября на январь.',
+    'По его словам, не из-за аварии, а заранее, чтобы подтянуть безопасность.',
+    'Часть релизов тоже придержали, пока не станут лучше фильтры от злоупотреблений.',
+    'Второе, самое интересное.',
+    'Первые две недели после обучения новой модели её не будут использовать, чтобы создавать следующую.',
+    'Зачем? Чтобы ИИ не начал улучшать сам себя быстрее, чем люди успевают его проверить.',
+    'Третье. Он хочет, чтобы такие правила стали законом для всех крупных лабораторий.',
+    'Независимые проверки, право государства остановить опасный запуск и пауза 60–90 дней, прежде чем модель помогает строить следующую.',
+    'Потому что, по его словам, хватит одной компании, которая нарушит договорённость.',
+    'При этом остановить ИИ совсем он не предлагает: нельзя, чтобы авторитарные страны сделали его первыми.',
+    'Что это значит? Есть три версии.',
+    'Первая: они видят в своих моделях то, чего мы пока не видим, и тормозят заранее.',
+    'Вторая, циничная: строгие правила выгодны лидеру, остальным догонять станет дороже.',
+    'Третья, моя: прогресс настолько быстрый, что даже те, кто его делает, просят ограничитель скорости.',
+    'А для нас вывод простой: через год ИИ будет намного сильнее, чем сегодня. Учиться работать с ним нужно сейчас.',
+    'А ты как думаешь, это забота о безопасности или конкурентный ход? Пиши в комментах.',
+  ] },
+};
+const CUR = SCRIPTS[new URLSearchParams(location.search).get('s')] || null;
+if (CUR) {
+  let t = 0; L = CUR.lines.map((x) => { const d = Math.round((x.split(/\s+/).length / 2.5 + 0.5) * 10) / 10; const r = [t, Math.round((t + d) * 10) / 10, x]; t = r[1]; return r; });
+  document.documentElement.lang = CUR.lang; document.title = 'Суфлёр — ' + CUR.title;
+}
+const END = L[L.length - 1][1], HOOK = L[0][1];
 const $ = id => document.getElementById(id);
 const fmt = s => s.toFixed(1).replace('.', ',');
 const TAIL = 2.5; // запас записи после последней фразы, с
@@ -83,7 +113,8 @@ function build() {
   $('script').innerHTML = L.map(([s, e], i) => s >= a && s < b ? `<p class="ln" data-i="${i}"><span class="t">${fmt(s)} с</span>${W[i].map((x, k) => `<span class="w" data-k="${k}">${x.w}</span>`).join(' ')}</p>` : '').join('');
   show(0);
 }
-function range() { const p = $('part').value; return p === 'hook' ? [0, 2.6] : p === 'main' ? [2.6, 45.5] : [0, 45.5]; }
+function range() { const p = $('part').value; return p === 'hook' ? [0, HOOK] : p === 'main' ? [HOOK, END] : [0, END]; }
+if (CUR) $('part').innerHTML = `<option value="all">Всё подряд (0–${fmt(END)} с)</option><option value="hook">1. Хук (0–${fmt(HOOK)} с)</option><option value="main">2. Основная часть (${fmt(HOOK)}–${fmt(END)} с)</option>`;
 let lastI = -2;
 function show(t) {
   const [a, b] = range(), tt = a + t; $('clock').textContent = tt < b ? fmt(tt) + ' с' : 'запас ' + fmt(Math.max(0, b + TAIL - tt)) + ' с';
@@ -152,7 +183,7 @@ function upload(x) {
 }
 $('up').onclick = () => upload(view);
 function closeView() { $('play').pause(); $('view').style.display = 'none'; }
-function fname(x) { const ext = /mp4/.test(x.blob.type) ? 'mp4' : 'webm'; return `arman_${x.part}_dubl${x.n}.${ext}`; }
+function fname(x) { const ext = /mp4/.test(x.blob.type) ? 'mp4' : 'webm'; return `${CUR ? CUR.name : 'arman'}_${x.part}_dubl${x.n}.${ext}`; }
 $('rec').onclick = () => run(true);
 $('try').onclick = () => run(false);
 $('again').onclick = () => run(true);
@@ -162,7 +193,7 @@ $('abort').onclick = cancel;
 $('redo').onclick = () => { const again = rec !== null || running; cancel(); if (again) setTimeout(() => run(lastRec), 150); };
 $('part').onchange = build;
 $('save').onclick = () => { const a = document.createElement('a'); a.href = view.url; a.download = fname(view); a.click(); };
-$('share').onclick = async () => { const f = new File([view.blob], fname(view), { type: view.blob.type }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Арман — дубль ' + view.n }); } catch (e) {} } else $('save').onclick(); };
+$('share').onclick = async () => { const f = new File([view.blob], fname(view), { type: view.blob.type }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: (CUR ? CUR.title : 'Арман') + ' — дубль ' + view.n }); } catch (e) {} } else $('save').onclick(); };
 build();
 </script>
 </body></html>
