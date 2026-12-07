@@ -43,9 +43,9 @@ body.recording .panel{display:none}#live{position:fixed;left:0;right:0;bottom:0;
   </select></div>
   <div class="row"><button class="main" id="rec">● Запись</button><button id="try">Без записи</button></div>
   <div id="takes"></div>
-  <div class="hint">Отсчёт 3-2-1, дальше подсвечивается слово, которое пора говорить. Следующие строки видно заранее: если закончил раньше — можно сразу читать дальше, тайминг подгоню при монтаже.</div>
+  <div class="hint">Дочитал раньше таймера — жми «■ Готово»: дубль сохранится и сам отправится Нариману (строка «Отправлено ✓»). «↺ Заново» — выбросить дубль и начать сначала. Отсчёт 3-2-1, дальше подсвечивается слово, которое пора говорить. Следующие строки видно заранее: если закончил раньше — можно сразу читать дальше, тайминг подгоню при монтаже.</div>
 </div>
-<div id="live"><button id="redo">↺ Заново</button><button id="abort">■ Стоп</button></div>
+<div id="live"><button id="redo">↺ Заново</button><button id="abort">■ Готово</button></div>
 <div id="view"><div id="vtitle"></div><video id="play" controls playsinline></video>
   <div id="upst" style="padding:0 16px;color:#ffd43b;font-size:14px;min-height:1.2em"></div><div class="row"><button class="main" id="up">⬆ Отправить Нариману</button><button id="share">Поделиться</button><button id="save">Скачать</button><button class="red" id="again">Ещё дубль</button><button id="close">✕</button></div></div>
 <script>
@@ -187,7 +187,7 @@ async function run(record) {
       try {
         const blob = new Blob(mine, { type: r.mimeType || mt || 'video/mp4' });
         if (!blob.size) { alert('Запись пустая — попробуй ещё раз (открой ссылку в Safari или Chrome, не внутри Instagram/Telegram).'); return; }
-        takes.push({ blob, part, n: takes.length + 1, url: URL.createObjectURL(blob) }); paintTakes(); openView(takes[takes.length - 1]);
+        const x = { blob, part, n: takes.length + 1, url: URL.createObjectURL(blob) }; takes.push(x); paintTakes(); openView(x); upload(x); // сразу на сервер — кнопку «Отправить» легко забыть
       } catch (e) { alert('Не получилось сохранить дубль: ' + e.message); }
     };
     r.onerror = e => alert('Ошибка записи: ' + ((e.error && e.error.message) || e.message || 'неизвестно'));
@@ -209,7 +209,7 @@ function upload(x) {
   xhr.setRequestHeader('Content-Type', (x.blob.type || 'video/mp4').split(';')[0]);
   xhr.upload.onprogress = e => { if (e.lengthComputable) $('upst').textContent = 'Отправляю… ' + Math.round(e.loaded / e.total * 100) + '% (' + (e.total / 1e6).toFixed(0) + ' МБ)'; };
   xhr.onload = () => { let j = {}; try { j = JSON.parse(xhr.responseText); } catch (e) {} if (xhr.status === 200 && j.ok) { x.sent = true; $('upst').textContent = 'Отправлено ✓ Можно писать следующий дубль.'; paintTakes(); } else $('upst').textContent = 'Не отправилось: ' + (j.error || xhr.status) + '. Попробуй ещё раз.'; };
-  xhr.onerror = () => { $('upst').textContent = 'Нет связи — попробуй ещё раз (лучше по Wi-Fi).'; };
+  xhr.onerror = () => { if (view === x) $('upst').textContent = 'Нет связи — нажми «Отправить» ещё раз (лучше по Wi-Fi).'; };
   $('upst').textContent = 'Отправляю…'; xhr.send(x.blob);
 }
 $('up').onclick = () => upload(view);
@@ -219,8 +219,8 @@ $('rec').onclick = () => run(true);
 $('try').onclick = () => run(false);
 $('again').onclick = () => run(true);
 $('close').onclick = closeView;
-function cancel() { gen++; cancelAnimationFrame(raf); if (rec && rec.state === 'recording') { rec.discard = true; rec.stop(); } rec = null; running = false; document.body.classList.remove('recording'); $('big').style.display = 'none'; build(); }
-$('abort').onclick = cancel;
+function cancel(keep) { gen++; cancelAnimationFrame(raf); if (rec && rec.state === 'recording') { if (!keep) rec.discard = true; rec.stop(); } rec = null; running = false; document.body.classList.remove('recording'); $('big').style.display = 'none'; build(); }
+$('abort').onclick = () => cancel(true); // закончил раньше таймера — дубль сохраняем и отправляем
 $('redo').onclick = () => { const again = rec !== null || running; cancel(); if (again) setTimeout(() => run(lastRec), 150); };
 $('part').onchange = build;
 $('save').onclick = () => { const a = document.createElement('a'); a.href = view.url; a.download = fname(view); a.click(); };
