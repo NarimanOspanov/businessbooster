@@ -6653,26 +6653,37 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
   } catch (err) { console.log("[insta-hook] openschool: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
 }
 
-// @nariman_ovv (30.11.2026): «+» под роликом, в подписи которого есть «Claude», → в директ ссылка на промпты
-// «10 стилей анимации Claude». Под другими постами молчим. Одному человеку под роликом — один раз.
-// Ссылку отдаём только подписчикам: сначала кнопка «Получить промпты», по нажатию проверяем подписку (instaNarimanTap).
+// @nariman_ovv: лид-магниты. Комментарий под роликом → кнопка в директ → проверка подписки → ссылка.
+// Какой гид — по подписи ролика (caption) или по кодовому слову; первым проверяется более узкий.
+// 30.11.2026: «+» под роликом про Claude → 10 промптов анимации. 07.12.2026: «СЕРТ» под роликом про сертификаты → /ai-certs/.
 const NARIMAN_PROMPTS = "https://openschool.work/claude/";
-// Нажатие кнопки (payload NPR:<комментарий>) или текст «промпты/подписался/+» в директе @nariman_ovv.
-async function instaNarimanTap(acct, igsid, cid) {
+const NARIMAN_GUIDES = [
+  { key: "NCR", caption: /сертифик/i, word: /серт|sert/i, name: "гид по сертификатам", button: "Получить гид",
+    offer: "Привет! Гид «Бесплатные сертификаты по ИИ» готов: 4 главных от Anthropic, OpenAI, Google и IBM + ещё 16, всё пошагово со ссылками. Нажми кнопку ниже — пришлю 👇",
+    give: "Держи гид:\nhttps://openschool.work/ai-certs/\n\nСамый быстрый старт — кнопка «Скопировать сообщение для ИИ» вверху страницы: вставь его в ChatGPT или Claude, и он проведёт по шагам." },
+  { key: "NPR", caption: /claude|клод/i, word: /пром(п)?т|prom(p)?t|стил/i, name: "промпты", button: "Получить промпты",
+    offer: "Привет! 10 промптов «Стили анимации Claude» готовы. Нажми кнопку ниже — пришлю ссылку 👇",
+    give: "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате. Вместо девушки на скутере может быть что угодно: просто опиши в промпте свою сцену." },
+];
+const narimanGuide = (key) => NARIMAN_GUIDES.find((g) => g.key === key) || NARIMAN_GUIDES.find((g) => g.key === "NPR");
+// Нажатие кнопки (payload <KEY>:<комментарий>) или текст в директе @nariman_ovv. Ссылку отдаём только подписчикам.
+async function instaNarimanTap(acct, igsid, cid, key) {
+  const g = narimanGuide(key);
   let follows = false;
   try { follows = (await INSTA.userFollows(igsid, acct.token)).follows; } catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); }
   if (!follows) {
     await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
-      "Промпты — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя → «Подписаться») и вернись сюда 👇",
-      "NPR:" + (cid || "x"), "Я подписался ✅");
-    if (cid) await db.instaCommentEventSet(cid, "asked", "промпты: ждём подписку").catch(() => {});
+      (g.key === "NPR" ? "Промпты" : "Гид") + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя → «Подписаться») и вернись сюда 👇",
+      g.key + ":" + (cid || "x"), "Я подписался ✅");
+    if (cid) await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {});
     return;
   }
-  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате. Вместо девушки на скутере может быть что угодно: просто опиши в промпте свою сцену.");
-  if (cid) await db.instaCommentEventSet(cid, "sent", "промпты отправлены").catch(() => {});
+  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, g.give);
+  if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)").catch(() => {});
 }
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) {
-  if (!INSTA.isPlus(text) && !/пром(п)?т|prom(p)?t|стил/i.test(text)) { await db.instaCommentEventSet(cid, "skipped", "не «+»").catch(() => {}); return; }
+  const byWord = NARIMAN_GUIDES.find((g) => g.word.test(text));
+  if (!INSTA.isPlus(text) && !byWord) { await db.instaCommentEventSet(cid, "skipped", "не «+» и не кодовое слово").catch(() => {}); return; }
   if (!cfg.reply) return;
   if (!verified) { await db.instaCommentEventSet(cid, "skipped", "не задан секрет приложения").catch(() => {}); return; }
   if (mediaId && await db.instaCommentAnswered(mediaId, uname, cid).catch(() => false)) { await db.instaCommentEventSet(cid, "skipped", "уже отвечали").catch(() => {}); return; }
@@ -6681,12 +6692,13 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) 
     const r = await fetch("https://graph.instagram.com/v23.0/" + encodeURIComponent(mediaId) + "?fields=caption&access_token=" + encodeURIComponent(acct.token));
     caption = ((await r.json()) || {}).caption || "";
   } catch { /* без подписи не знаем, что за ролик */ }
-  if (!/claude|клод/i.test(caption)) { await db.instaCommentEventSet(cid, "skipped", "ролик не про Claude").catch(() => {}); return; }
-  const msg = "Привет! 10 промптов «Стили анимации Claude» готовы. Нажми кнопку ниже — пришлю ссылку 👇";
+  // гид определяет ролик; кодовое слово — только если подпись ни к одному гиду не подходит
+  const g = NARIMAN_GUIDES.find((x) => x.caption.test(caption)) || (caption ? null : byWord);
+  if (!g) { await db.instaCommentEventSet(cid, "skipped", "ролик без лид-магнита").catch(() => {}); return; }
   try {
-    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, msg, "NPR:" + cid, "Получить промпты");
+    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, g.offer, g.key + ":" + cid, g.button);
     await INSTA.replyComment(cid, acct.token, "Отправил в директ 📩 Если не видно, загляни в «Запросы»").catch(() => {});
-    await db.instaCommentEventSet(cid, "replied", "промпты Claude").catch(() => {});
+    await db.instaCommentEventSet(cid, "replied", g.name).catch(() => {});
   } catch (err) { console.log("[insta-hook] nariman: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
 }
 
@@ -6799,10 +6811,12 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   const payload = (msg.quick_reply && msg.quick_reply.payload) || "";
   // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
   const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
-  if (nAcct && nAcct.token && (/^NPR:/.test(payload) || /пром(п)?т|prom(p)?t|подписал|^\s*(\+|➕|плюс)/i.test(String(msg.text || "")))) {
-    const c = /^NPR:\d+$/.test(payload) ? payload.slice(4) : null;
+  const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
+  if (nAcct && nAcct.token && (/^N(PR|CR):/.test(payload) || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText))) {
+    const key = /^N(PR|CR):/.test(payload) ? payload.slice(0, 3) : nWord ? nWord.key : "NPR";
+    const c = /^N(PR|CR):\d+$/.test(payload) ? payload.slice(4) : null;
     if (c) await db.instaCommentEventTap(c).catch(() => {});
-    await instaNarimanTap(nAcct, igsid, c);
+    await instaNarimanTap(nAcct, igsid, c, key);
     return;
   }
   // «Ещё квартиры рядом» после номера.
