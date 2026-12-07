@@ -6655,12 +6655,15 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
 
 // @nariman_ovv: лид-магниты. Комментарий под роликом → кнопка в директ → проверка подписки → ссылка.
 // Какой гид — по подписи ролика (caption) или по кодовому слову; первым проверяется более узкий.
-// 30.11.2026: «+» под роликом про Claude → 10 промптов анимации. 07.12.2026: «СЕРТ» под роликом про сертификаты → /ai-certs/.
+// 30.11.2026: «+» под роликом про Claude → 10 промптов анимации. 07.12.2026: «СЕРТ» под роликом про сертификаты → /ai-certs/; «ГИД» под роликом «Claude с нуля» → /claude-start/.
 const NARIMAN_PROMPTS = "https://openschool.work/claude/";
 const NARIMAN_GUIDES = [
   { key: "NCR", caption: /сертифик/i, word: /серт|sert/i, name: "гид по сертификатам", button: "Получить гид",
     offer: "Привет! Гид «Бесплатные сертификаты по ИИ» готов: 4 главных от Anthropic, OpenAI, Google и IBM + ещё 16, всё пошагово со ссылками. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/ai-certs/\n\nСамый быстрый старт — кнопка «Скопировать сообщение для ИИ» вверху страницы: вставь его в ChatGPT или Claude, и он проведёт по шагам." },
+  { key: "NCL", caption: /с нуля/i, word: /^\W*гид\W*$|guide/i, name: "гид по Claude", button: "Получить гид",
+    offer: "Привет! Гид «Claude с нуля за выходные» готов: 10 шагов с готовыми промптами — от регистрации до задач по расписанию. Нажми кнопку ниже — пришлю 👇",
+    give: "Держи гид:\nhttps://openschool.work/claude-start/\n\nПод каждым шагом есть промпт с кнопкой «Копировать» — вставляй в Claude и пробуй сразу. В конце страницы есть сообщение, после которого Claude сам проведёт тебя по всем шагам." },
   { key: "NPR", caption: /claude|клод/i, word: /пром(п)?т|prom(p)?t|стил/i, name: "промпты", button: "Получить промпты",
     offer: "Привет! 10 промптов «Стили анимации Claude» готовы. Нажми кнопку ниже — пришлю ссылку 👇",
     give: "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате. Вместо девушки на скутере может быть что угодно: просто опиши в промпте свою сцену." },
@@ -6812,9 +6815,9 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
   const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
-  if (nAcct && nAcct.token && (/^N(PR|CR):/.test(payload) || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText))) {
-    const key = /^N(PR|CR):/.test(payload) ? payload.slice(0, 3) : nWord ? nWord.key : "NPR";
-    const c = /^N(PR|CR):\d+$/.test(payload) ? payload.slice(4) : null;
+  if (nAcct && nAcct.token && (/^N(PR|CR|CL):/.test(payload) || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText))) {
+    const key = /^N(PR|CR|CL):/.test(payload) ? payload.slice(0, 3) : nWord ? nWord.key : "NPR";
+    const c = /^N(PR|CR|CL):\d+$/.test(payload) ? payload.slice(4) : null;
     if (c) await db.instaCommentEventTap(c).catch(() => {});
     await instaNarimanTap(nAcct, igsid, c, key);
     return;
