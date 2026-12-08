@@ -67,6 +67,7 @@ for k, c in enumerate(chunks):
     a = c[0][0]; b = min(chunks[k + 1][0][0] if k + 1 < len(chunks) else c[-1][1] + .4, c[-1][1] + .6)
     t = ' '.join(y[2] for y in c).rstrip('.,:').replace('{', '(').replace('}', ')')
     ev.append(f'Dialogue: 1,{ts(a + HOOK)},{ts(b + HOOK)},Sub,,0,0,0,,{t}')
+ev.append(f'Dialogue: 2,{ts(0)},{ts(HOOK)},Credit,,0,0,0,,видео: @besk_dg')
 ass = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -76,6 +77,7 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Sub,Arial,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,300,1
+Style: Credit,Arial,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,0,9,36,36,60,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
