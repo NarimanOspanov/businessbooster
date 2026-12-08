@@ -6823,9 +6823,11 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
   const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
-  if (nAcct && nAcct.token && (/^N(PR|CR|CL):/.test(payload) || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText))) {
-    const key = /^N(PR|CR|CL):/.test(payload) ? payload.slice(0, 3) : nWord ? nWord.key : "NPR";
-    const c = /^N(PR|CR|CL):\d+$/.test(payload) ? payload.slice(4) : null;
+  // 08.12.2026: ключ кнопки — любой из NARIMAN_GUIDES (раньше был список NPR|CR|CL, и кнопки NPD/NST молча не работали)
+  const pKey = payload.slice(0, 3), pGuide = /^N[A-Z]{2}:/.test(payload) && NARIMAN_GUIDES.some((g) => g.key === pKey);
+  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText))) {
+    const key = pGuide ? pKey : nWord ? nWord.key : "NPR";
+    const c = pGuide && /^N[A-Z]{2}:\d+$/.test(payload) ? payload.slice(4) : null;
     if (c) await db.instaCommentEventTap(c).catch(() => {});
     await instaNarimanTap(nAcct, igsid, c, key);
     return;
