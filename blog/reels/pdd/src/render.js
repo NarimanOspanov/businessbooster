@@ -11,6 +11,7 @@ const url = (f) => 'file:///' + path.join(__dirname, f).split(path.sep).join('/'
   await g.screenshot({ path: path.join(__dirname, 'guide.png') });
   const p = await b.newPage(); await p.setViewport({ width: 1080, height: 740 });
   await p.goto(url('top.html'), { waitUntil: 'networkidle0' });
+  if (fs.existsSync('sc.json')) await p.evaluate((s) => { window.SC = s.SC; window.TOTAL = s.TOTAL; }, JSON.parse(fs.readFileSync('sc.json', 'utf8')));
   const total = await p.evaluate(() => window.TOTAL); fs.mkdirSync('tmp/fr', { recursive: true });
   for (const f of fs.readdirSync('tmp/fr')) fs.unlinkSync('tmp/fr/' + f);
   const N = Math.round(total * 30);
