@@ -6659,25 +6659,25 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
 // 30.11.2026: «+» под роликом про Claude → 10 промптов анимации. 07.12.2026: «СЕРТ» под роликом про сертификаты → /ai-certs/; «КЛОД» под роликом «Claude с нуля» → /claude-start/.
 const NARIMAN_PROMPTS = "https://openschool.work/claude/";
 const NARIMAN_GUIDES = [
-  { key: "NCR", short: "Гид «Бесплатные сертификаты по ИИ» готов 👇", caption: /сертифик/i, word: /серт|sert/i, name: "гид по сертификатам", button: "Получить гид",
+  { key: "NCR", what: "гид «Бесплатные сертификаты по ИИ»", short: "Гид «Бесплатные сертификаты по ИИ» готов 👇", caption: /сертифик/i, word: /серт|sert/i, name: "гид по сертификатам", button: "Получить гид",
     offer: "Привет! Гид «Бесплатные сертификаты по ИИ» готов: 4 главных от Anthropic, OpenAI, Google и IBM + ещё 16, всё пошагово со ссылками. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/ai-certs/\n\nСамый быстрый старт — кнопка «Скопировать сообщение для ИИ» вверху страницы: вставь его в ChatGPT или Claude, и он проведёт по шагам." },
-  { key: "NCL", short: "Гид «Claude с нуля за выходные» готов 👇", caption: /с нуля/i, word: /^\W*(клод|claude)\W*$/i, name: "гид по Claude", button: "Получить гид",
+  { key: "NCL", what: "гид «Claude с нуля за выходные»", short: "Гид «Claude с нуля за выходные» готов 👇", caption: /с нуля/i, word: /^\W*(клод|claude)\W*$/i, name: "гид по Claude", button: "Получить гид",
     offer: "Привет! Гид «Claude с нуля за выходные» готов: 10 шагов с готовыми промптами — от регистрации до задач по расписанию. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/claude-start/\n\nПод каждым шагом есть промпт с кнопкой «Копировать» — вставляй в Claude и пробуй сразу. В конце страницы есть сообщение, после которого Claude сам проведёт тебя по всем шагам." },
   // 08.12.2026: рилс «Pinduoduo + Claude» — кодовое слово «ПИНДОДО» (09.12: любые написания — Пинододо, Пин дуо дуо, Пдд, 拼多多, Pinduodui…; «Indio» — автозамена iPhone) (а также ПИНДУО/ПИНДУОДУО) (или «+») под роликом → /pinduoduo/
-  { key: "NPD", short: "Гид «Pinduoduo + Claude» готов 👇", caption: /pinduoduo|пиндуо|пиндодо|пиндуодуо/i, word: { test: (t) => /^[^\p{L}\d]*(п[иіуеэм]?[ндт]|p[iuy]?\s?[ndt]|пдд|pdd|拼多多|indio|indigo|inside|indoor)[\p{L} ]{0,14}[^\p{L}\d]*$/iu.test(t) || (t.length <= 40 && /(^|[^\p{L}])(pin\s?duo|pi\s?duo|п[иі]н\s?дуо|пинд[оу]\p{L}*)/iu.test(t)) }, name: "гид Pinduoduo + Claude", button: "Получить гид", // длинное — это обсуждение, не просьба гида // 10.12: + Inside/Indoor (автозамена), «Pi duo duo», «Пмндуодуо», «Здравствуйте, Pinduoduo»
+  { key: "NPD", what: "гид «Pinduoduo + Claude»", short: "Гид «Pinduoduo + Claude» готов 👇", caption: /pinduoduo|пиндуо|пиндодо|пиндуодуо/i, word: { test: (t) => /^[^\p{L}\d]*(п[иіуеэм]?[ндт]|p[iuy]?\s?[ndt]|пдд|pdd|拼多多|indio|indigo|inside|indoor)[\p{L} ]{0,14}[^\p{L}\d]*$/iu.test(t) || (t.length <= 40 && /(^|[^\p{L}])(pin\s?duo|pi\s?duo|п[иі]н\s?дуо|пинд[оу]\p{L}*)/iu.test(t)) }, name: "гид Pinduoduo + Claude", button: "Получить гид", // длинное — это обсуждение, не просьба гида // 10.12: + Inside/Indoor (автозамена), «Pi duo duo», «Пмндуодуо», «Здравствуйте, Pinduoduo»
     offer: "Привет! Гид «Pinduoduo + Claude» готов: ссылка на веб-версию, вход через QR, как поставить Claude в Chrome и 7 готовых промптов — поиск выгодного, фильтр по отзывам, цены в тенге, все заказы одной таблицей. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/pinduoduo/\n\nГлавное — шаг 2: веб-версия mobile.yangkeduo.com, именно через неё работает Claude. Промпты копируются одной кнопкой." },
   // 08.12.2026: рилс «100+ программ для стартапов» — кодовое слово «ГРАНТ» (или «+») под роликом → /startups/
-  { key: "NST", short: "Подборка «100+ программ для стартапов» готова 👇", caption: /акселератор|стартап|венчур/i, word: { test: (t) => t.length <= 40 && /(^|[^\p{L}])([гg][рpr][аaеe][нnh][тдtd]\p{L}{0,4}|стартап\p{L}{0,2}|startups?)(?![\p{L}])/iu.test(t) }, name: "подборка программ для стартапов", button: "Получить подборку", // 10.12: гранд, grand, gрант, «хочу грант» — в любом месте фразы
+  { key: "NST", what: "подборку «100+ программ для стартапов»", short: "Подборка «100+ программ для стартапов» готова 👇", caption: /акселератор|стартап|венчур/i, word: { test: (t) => t.length <= 40 && /(^|[^\p{L}])([гg][рpr][аaеe][нnh][тдtd]\p{L}{0,4}|стартап\p{L}{0,2}|startups?)(?![\p{L}])/iu.test(t) }, name: "подборка программ для стартапов", button: "Получить подборку", // 10.12: гранд, grand, gрант, «хочу грант» — в любом месте фразы
     offer: "Привет! Подборка программ для стартапов готова: 100+ акселераторов, фонды и госпрограммы Казахстана, бесплатные кредиты от Google, AWS и Microsoft — с суммами, дедлайнами и пометкой, можно ли подать из Казахстана. Нажми кнопку ниже — пришлю 👇",
     give: "Держи подборку:\nhttps://openschool.work/startups/\n\nНачни с блока «Открыто сейчас» — там ближайшие дедлайны. В топ-100 есть фильтр «Можно из Казахстана»." },
   // 09.12.2026: рилс «Компании с удалёнкой» (ManyChat больше не платный) — «+» или «УДАЛЁНКА» под роликом → база next-round
-  { key: "NRM", short: "База «458 компаний с удалёнкой» готова 👇", caption: /удал[её]нк|релокац/i, word: /^\W*(удал[её]нк[аиу]?|remote)\W*$/i, name: "база компаний с удалёнкой", button: "Получить базу",
+  { key: "NRM", what: "базу «458 компаний с удалёнкой»", short: "База «458 компаний с удалёнкой» готова 👇", caption: /удал[её]нк|релокац/i, word: /^\W*(удал[её]нк[аиу]?|remote)\W*$/i, name: "база компаний с удалёнкой", button: "Получить базу",
     offer: "Привет! База «Компании с удалёнкой» готова: 458 зарубежных компаний, которые нанимают русскоязычных на удалёнку, с фильтром по отрасли и пометкой, помогают ли с релокацией. Нажми кнопку ниже — пришлю 👇",
     give: "Держи базу:\nhttps://next-round.me/app/companies.html\n\nПоставь галочку «Помогают с релокацией» — останутся только компании, которые помогают с переездом." },
-  { key: "NPR", short: "10 промптов «Стили анимации Claude» готовы 👇", caption: /claude|клод/i, word: /пром(п)?т|prom(p)?t|стил/i, name: "промпты", button: "Получить промпты",
+  { key: "NPR", what: "10 промптов «Стили анимации Claude»", short: "10 промптов «Стили анимации Claude» готовы 👇", caption: /claude|клод/i, word: /пром(п)?т|prom(p)?t|стил/i, name: "промпты", button: "Получить промпты",
     offer: "Привет! 10 промптов «Стили анимации Claude» готовы. Нажми кнопку ниже — пришлю ссылку 👇",
     give: "Держи все 10 промптов:\n" + NARIMAN_PROMPTS + "\n\nСкопируй любой, вставь в claude.ai — анимация появится прямо в чате. Вместо девушки на скутере может быть что угодно: просто опиши в промпте свою сцену." },
 ];
@@ -6690,6 +6690,17 @@ const NARIMAN_GATE = new Map();
 // (у бизнес-аккаунтов кнопки в директе не видны — cargo_san555 ответил «кнопки с гидом у меня тут нет»).
 const NARIMAN_OFFER = new Map();
 const NARIMAN_GATE_OR_OFFER = (igsid) => NARIMAN_GATE.get(igsid) || NARIMAN_OFFER.get(igsid) || null;
+// 10.12.2026: если в памяти нет (сервер перезапускался) — берём из базы последнее предложение/«ждём подписку».
+async function narimanGateFind(igsid) {
+  const mem = NARIMAN_GATE_OR_OFFER(igsid);
+  if (mem) return mem;
+  const ev = await db.instaNarimanLastOffer(igsid).catch(() => null);
+  const g = ev && NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name));
+  if (!g) return null;
+  const at = ev.status === "asked" && ev.tap_at ? new Date(ev.tap_at).getTime() : 0;
+  if (at) NARIMAN_GATE.set(igsid, { key: g.key, cid: ev.comment_id, at }); // для правила «второе нажатие в течение 6 ч»
+  return { key: g.key, cid: ev.comment_id, at };
+}
 async function instaNarimanTap(acct, igsid, cid, key) {
   const g = narimanGuide(key);
   const prev = NARIMAN_GATE.get(igsid);
@@ -6733,6 +6744,7 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, 
     await INSTA.privateReply(acct.ig_user_id, acct.token, cid, (g.short || g.offer) + "\nЖми кнопку — пришлю.\n\nНет кнопки? Ответь «гид».", g.key + ":" + cid, g.button);
     await INSTA.replyComment(cid, acct.token, "Отправил тебе в директ 📩 Нет в сообщениях? Открой директ → «Запросы» (вверху справа)").catch(() => {});
     await db.instaCommentEventSet(cid, "replied", g.name).catch(() => {});
+    if (fromId) await db.instaCommentEventIgsid(cid, String(fromId)).catch(() => {});
     if (fromId) NARIMAN_OFFER.set(String(fromId), { key: g.key, cid, at: Date.now() });
   } catch (err) { console.log("[insta-hook] nariman: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
 }
@@ -6849,8 +6861,10 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
   // 08.12.2026: ключ кнопки — любой из NARIMAN_GUIDES (раньше был список NPR|CR|CL, и кнопки NPD/NST молча не работали)
   const pKey = payload.slice(0, 3), pGuide = /^N[A-Z]{2}:/.test(payload) && NARIMAN_GUIDES.some((g) => g.key === pKey);
-  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || (/^\W*(гид|база|ссылк\w*|хочу)\W*$/i.test(nText) && NARIMAN_GATE_OR_OFFER(igsid)))) {
-    const gate = NARIMAN_GATE_OR_OFFER(igsid);
+  const nGate = nAcct && !pGuide && (/подписал|^\s*(\+|➕|плюс)/i.test(nText) || /^\W*(гид|база|ссылк\w*|хочу)\W*$/i.test(nText)) ? await narimanGateFind(igsid) : null;
+  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || (/^\W*(гид|база|ссылк\w*|хочу)\W*$/i.test(nText) && nGate))) {
+    if (pGuide) await narimanGateFind(igsid); // восстановить «ждём подписку» после перезапуска
+    const gate = nGate || NARIMAN_GATE_OR_OFFER(igsid);
     const key = pGuide ? pKey : nWord ? nWord.key : gate ? gate.key : "NPR";
     const c = pGuide && /^N[A-Z]{2}:\d+$/.test(payload) ? payload.slice(4) : !pGuide && gate ? gate.cid : null;
     if (c) await db.instaCommentEventTap(c).catch(() => {});
@@ -7052,7 +7066,7 @@ async function instaNarimanRemind() {
         continue;
       }
       await INSTA.sendMessage(acct.ig_user_id, acct.token, ev.igsid,
-        "Ты так и не забрал(а) «" + g.name + "» 🙂 Всё ещё ждёт тебя.\n\n" +
+        "Ты так и не забрал(а) " + (g.what || "«" + g.name + "»") + " 🙂 Ссылка всё ещё ждёт тебя.\n\n" +
         "Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
         g.key + ":" + ev.comment_id, "Я подписался ✅");
       NARIMAN_GATE.set(String(ev.igsid), { key: g.key, cid: ev.comment_id, at: Date.now() - 7 * 3600e3 }); // следующий «подписался» проверит подписку заново
