@@ -6395,6 +6395,7 @@ if (process.env.WEBSITE_SITE_NAME || process.env.INSTA_AUTO === "1") {
   // людей, которые пришли с уже вышедших постов, — оставляем включённым, даже
   // когда новых постов нет: заявки от старых продолжают приходить.
   setInterval(() => instaHookRemind().catch((e) => console.log("[insta-hook] remind: " + e.message)), 10 * 60e3).unref();
+  setInterval(() => instaNarimanRemind().catch((e) => console.log("[insta-hook] nariman remind: " + e.message)), 10 * 60e3).unref();
   // Обход «можно в ипотеку» существует только затем, чтобы у автопостинга были
   // кандидаты. Постинга нет — и обходить незачем: это две сотни страниц Крыши
   // на каждый район каждые три часа, то есть лишние отказы от неё впустую.
@@ -6699,7 +6700,7 @@ async function instaNarimanTap(acct, igsid, cid, key) {
     await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
       (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид") + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " здесь, в Instagram (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
       g.key + ":" + (cid || "x"), "Я подписался ✅");
-    if (cid) await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {});
+    if (cid) { await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {}); await db.instaCommentEventIgsid(cid, igsid).catch(() => {}); }
     return;
   }
   NARIMAN_GATE.delete(igsid);
@@ -7020,6 +7021,35 @@ async function instaHookRemind() {
         "Номер хозяина ждёт вас 🙂" + (f ? "\n🏠 " + (post ? (await instaPostLabel(post, ev.listing_id)) + ": " : "") + instaFlatLine(f) : "") +
         "\n\nПодпишитесь на @" + handle + " и нажмите кнопку 👇", "PHONE:" + ev.comment_id, "Я подписался ✅");
     } catch (err) { console.log("[insta-hook] напоминание " + ev.comment_id + ": " + err.message); }
+  }
+}
+
+// @nariman_ovv (10.12.2026): нажал кнопку гида, но так и не подписался — через 2 ч одно напоминание с той же кнопкой.
+// Если подписка уже видна — сразу отдаём гид. Тем, кто кнопку вообще не нажал, Instagram второй раз писать не даёт.
+async function instaNarimanRemind() {
+  const cfg = await instaHookCfg();
+  if (!cfg.reply) return;
+  const acct = (await db.instaAccounts()).find((x) => x.acc === "nariman");
+  if (!acct || !acct.token) return;
+  for (const ev of await db.instaNarimanToRemind()) {
+    await db.instaCommentEventReminded(ev.comment_id);
+    const g = NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name));
+    if (!g) continue;
+    try {
+      let follows = false;
+      try { follows = (await INSTA.userFollows(ev.igsid, acct.token)).follows; } catch { /* не знаем — напомним */ }
+      if (follows) {
+        await INSTA.sendMessage(acct.ig_user_id, acct.token, ev.igsid, g.give);
+        await db.instaCommentEventSet(ev.comment_id, "sent", g.name + " отправлен(ы) (напоминание: подписка уже есть)").catch(() => {});
+        continue;
+      }
+      await INSTA.sendMessage(acct.ig_user_id, acct.token, ev.igsid,
+        "Ты так и не забрал(а) «" + g.name + "» 🙂 Всё ещё ждёт тебя.\n\n" +
+        "Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
+        g.key + ":" + ev.comment_id, "Я подписался ✅");
+      NARIMAN_GATE.set(String(ev.igsid), { key: g.key, cid: ev.comment_id, at: Date.now() - 7 * 3600e3 }); // следующий «подписался» проверит подписку заново
+      await db.instaCommentEventSet(ev.comment_id, "asked", g.name + ": ждём подписку, напомнили").catch(() => {});
+    } catch (err) { console.log("[insta-hook] nariman напоминание " + ev.comment_id + ": " + err.message); }
   }
 }
 
