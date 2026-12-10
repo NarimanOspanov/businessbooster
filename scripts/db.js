@@ -4571,7 +4571,17 @@ async function instaCommentAnswered(mediaId, username, exceptCid) {
   const r = await pool.request().input("mid", sql.NVarChar(40), String(mediaId)).input("u", sql.NVarChar(60), String(username).slice(0, 60))
     .input("cid", sql.NVarChar(40), String(exceptCid || ""))
     .query(`SELECT TOP 1 1 AS x FROM dbo.insta_comment_events
-            WHERE media_id = @mid AND username = @u AND comment_id <> @cid AND status IN ('asked', 'replied')`);
+            WHERE media_id = @mid AND username = @u AND comment_id <> @cid AND status IN ('asked', 'replied', 'sent')`);
+  return r.recordset.length > 0;
+}
+// 10.12.2026: @nariman_ovv — человек уже получал гид после проверки подписки (значит, подписан): новый гид даём сразу, без кнопки.
+async function instaNarimanSubscriber(acc, username) {
+  if (!username) return false;
+  const pool = await getPool();
+  await ensureInsta();
+  const r = await pool.request().input("acc", sql.NVarChar(20), acc).input("u", sql.NVarChar(60), String(username).slice(0, 60))
+    .query(`SELECT TOP 1 1 AS x FROM dbo.insta_comment_events
+            WHERE acc = @acc AND username = @u AND status = 'sent' AND note NOT LIKE '%подписка не видна%'`);
   return r.recordset.length > 0;
 }
 async function instaCommentEventSet(commentId, status, note, listingId) {
@@ -5723,7 +5733,7 @@ async function objectStats() {
   return r.recordset[0];
 }
 
-module.exports = { listTextGet, portalUserByToken, portalUsers, portalUserSave, portalNewToken, portalLog, portalReveals, portalAudit, consultAdd, consultGet, consultSet, phoneSharedCount, stickyFirstPhone, listPhoneRetryLater, instaPostForReel, instaPostReel, instaCommentAnswered, instaPostItemsSet, instaPostItems, instaCommentEventNeedFollow, instaCommentEventsToRemind, instaNarimanToRemind, instaCommentEventReminded, instaSimilarPosts, instaHookLogAdd, instaCommentEventGet, instaCommentEventIgsid, instaCommentEventAsked, instaCommentEventAdd, instaCommentEventSet, instaCommentEventStats, instaPostReelKk, instaCommentEventTap, instaManualList, instaManualUpdate, instaManualPhotosClear, instaManualPhotoSet, instaManualPhotos, instaManualListing, instaManualAdd, instaManualPending, mortgageFlagsReset, listPhoneFlow, listLastNew, instaCardFactsGet, instaCardFactsSave, saveFlat, saveFlats, knownIds, flatsWithoutCard, deepenLeft, markCardMiss, places, facets, backfillMkr, flatsWithoutMkr, flatsWithoutStreet, backfillStreet, flatsNeedingPhoto, setFlatPhoto, photoStats, saveFlatPhones, replaceFlatPhones, normPhone, flatPhones, flatsWithoutPhone, markPhoneMiss,
+module.exports = { instaNarimanSubscriber, listTextGet, portalUserByToken, portalUsers, portalUserSave, portalNewToken, portalLog, portalReveals, portalAudit, consultAdd, consultGet, consultSet, phoneSharedCount, stickyFirstPhone, listPhoneRetryLater, instaPostForReel, instaPostReel, instaCommentAnswered, instaPostItemsSet, instaPostItems, instaCommentEventNeedFollow, instaCommentEventsToRemind, instaNarimanToRemind, instaCommentEventReminded, instaSimilarPosts, instaHookLogAdd, instaCommentEventGet, instaCommentEventIgsid, instaCommentEventAsked, instaCommentEventAdd, instaCommentEventSet, instaCommentEventStats, instaPostReelKk, instaCommentEventTap, instaManualList, instaManualUpdate, instaManualPhotosClear, instaManualPhotoSet, instaManualPhotos, instaManualListing, instaManualAdd, instaManualPending, mortgageFlagsReset, listPhoneFlow, listLastNew, instaCardFactsGet, instaCardFactsSave, saveFlat, saveFlats, knownIds, flatsWithoutCard, deepenLeft, markCardMiss, places, facets, backfillMkr, flatsWithoutMkr, flatsWithoutStreet, backfillStreet, flatsNeedingPhoto, setFlatPhoto, photoStats, saveFlatPhones, replaceFlatPhones, normPhone, flatPhones, flatsWithoutPhone, markPhoneMiss,
   saveCard, card, candidatePhotoUrls, flat, findFlats, krishaStats, markPending, clearPending, pendingFlats,
   maxKnownId, saveObject, knownObjectIds, objectStats, findObjects, agentsToMatch, recordSearched, matchStats,
   saveListAdvert, listStats, listCompare, listPhoneCounts, listPhoneQueueSize, renewListLease, saveObjphoneDebug, archiveMissingList, leadsList, leadSetStatus, leadSetFav, leadSetHide, listEvDenormBackfill, leadPresets, leadPresetSave, leadPresetDel, listYearSources, listYearTodo, listYearSave, leadCopies, leadUncheckedCopies, leadSetCopyPhoto, dropKnownSticky, cleanStickyPhones,
