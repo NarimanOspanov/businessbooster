@@ -6682,21 +6682,31 @@ const NARIMAN_GUIDES = [
 ];
 const narimanGuide = (key) => NARIMAN_GUIDES.find((g) => g.key === key) || NARIMAN_GUIDES.find((g) => g.key === "NPR");
 // Нажатие кнопки (payload <KEY>:<комментарий>) или текст в директе @nariman_ovv. Ссылку отдаём только подписчикам.
+// 10.12.2026: igsid → последний «гейт подписки» {key, cid, at}. Нужен, чтобы (1) текст «подписался» без кнопки шёл к нужному гиду,
+// (2) на второй «Я подписался» отдавать гид, даже если API подписку не видит (подписка доходит с задержкой; Нурбол подписался, а мы гоняли его по кругу).
+const NARIMAN_GATE = new Map();
+// igsid (from.id комментария = IGSID в директе) → последнее предложение гида {key, cid, at}: ответ текстом «гид» без кнопки
+// (у бизнес-аккаунтов кнопки в директе не видны — cargo_san555 ответил «кнопки с гидом у меня тут нет»).
+const NARIMAN_OFFER = new Map();
+const NARIMAN_GATE_OR_OFFER = (igsid) => NARIMAN_GATE.get(igsid) || NARIMAN_OFFER.get(igsid) || null;
 async function instaNarimanTap(acct, igsid, cid, key) {
   const g = narimanGuide(key);
+  const prev = NARIMAN_GATE.get(igsid);
   let follows = false;
   try { follows = (await INSTA.userFollows(igsid, acct.token)).follows; } catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); }
-  if (!follows) {
+  if (!follows && !(prev && prev.key === g.key && Date.now() - prev.at < 6 * 3600e3)) {
+    NARIMAN_GATE.set(igsid, { key: g.key, cid, at: Date.now() });
     await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
-      (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид") + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя → «Подписаться») и вернись сюда 👇",
+      (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид") + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " здесь, в Instagram (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
       g.key + ":" + (cid || "x"), "Я подписался ✅");
     if (cid) await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {});
     return;
   }
+  NARIMAN_GATE.delete(igsid);
   await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, g.give);
-  if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)").catch(() => {});
+  if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (follows ? "" : " (подписка не видна, повторное нажатие)")).catch(() => {});
 }
-async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) {
+async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, fromId) {
   const byWord = NARIMAN_GUIDES.find((g) => g.word.test(text));
   if (!INSTA.isPlus(text) && !byWord) { await db.instaCommentEventSet(cid, "skipped", "не «+» и не кодовое слово").catch(() => {}); return; }
   if (!cfg.reply) return;
@@ -6711,9 +6721,10 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified) 
   const g = NARIMAN_GUIDES.find((x) => x.caption.test(caption)) || (caption ? null : byWord);
   if (!g) { await db.instaCommentEventSet(cid, "skipped", "ролик без лид-магнита").catch(() => {}); return; }
   try {
-    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, g.offer, g.key + ":" + cid, g.button);
+    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, g.offer + "\n\nЕсли кнопки не видно — ответь «гид».", g.key + ":" + cid, g.button);
     await INSTA.replyComment(cid, acct.token, "Отправил в директ 📩 Если не видно, загляни в «Запросы»").catch(() => {});
     await db.instaCommentEventSet(cid, "replied", g.name).catch(() => {});
+    if (fromId) NARIMAN_OFFER.set(String(fromId), { key: g.key, cid, at: Date.now() });
   } catch (err) { console.log("[insta-hook] nariman: " + err.message); await db.instaCommentEventSet(cid, "error", String(err.message).slice(0, 200)).catch(() => {}); }
 }
 
@@ -6732,7 +6743,7 @@ async function instaHookComment(e, v, accs, cfg, verified) {
   const fresh = await db.instaCommentEventAdd({ commentId: cid, acc: acct.acc, mediaId: mediaId, username: uname, text: text, status: "seen" }).catch(() => false);
   if (!fresh) return; // повтор события — уже обработали
   if (acct.acc === "openschool") return instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verified);
-  if (acct.acc === "nariman") return instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified);
+  if (acct.acc === "nariman") return instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, v.from && v.from.id);
   // Бесплатная консультация: слово «консультация» под любым нашим постом или
   // любой комментарий под постом-приманкой (app_config insta.consult_posts —
   // id постов через запятую).
@@ -6829,9 +6840,10 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
   // 08.12.2026: ключ кнопки — любой из NARIMAN_GUIDES (раньше был список NPR|CR|CL, и кнопки NPD/NST молча не работали)
   const pKey = payload.slice(0, 3), pGuide = /^N[A-Z]{2}:/.test(payload) && NARIMAN_GUIDES.some((g) => g.key === pKey);
-  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText))) {
-    const key = pGuide ? pKey : nWord ? nWord.key : "NPR";
-    const c = pGuide && /^N[A-Z]{2}:\d+$/.test(payload) ? payload.slice(4) : null;
+  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || (/^\W*(гид|база|ссылк\w*|хочу)\W*$/i.test(nText) && NARIMAN_GATE_OR_OFFER(igsid)))) {
+    const gate = NARIMAN_GATE_OR_OFFER(igsid);
+    const key = pGuide ? pKey : nWord ? nWord.key : gate ? gate.key : "NPR";
+    const c = pGuide && /^N[A-Z]{2}:\d+$/.test(payload) ? payload.slice(4) : !pGuide && gate ? gate.cid : null;
     if (c) await db.instaCommentEventTap(c).catch(() => {});
     await instaNarimanTap(nAcct, igsid, c, key);
     return;
