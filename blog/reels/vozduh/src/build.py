@@ -25,7 +25,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 for k, t in V.items():
     open(f'tmp/{k}.ass', 'w', encoding='utf-8').write(HEAD + f'Dialogue: 0,0:00:00.00,0:00:{DUR:05.2f},T,,0,0,0,,{{\\pos(540,1180)}}{t}\n')
-    subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-y', '-i', 'tmp/v.mp4', '-stream_loop', '-1', '-i', 'wind.mp3', '-filter_complex',
-        f"[0:v]subtitles=tmp/{k}.ass:fontsdir=C\\\\:/Windows/Fonts,format=yuv420p[v];[1:a]atrim=0:{DUR},volume=0.9,afade=t=in:d=0.3,afade=t=out:st={DUR-0.4}:d=0.4,aresample=48000,aformat=channel_layouts=stereo[a]",
+    subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-y', '-i', 'tmp/v.mp4', '-stream_loop', '-1', '-i', 'wind2.mp3', '-filter_complex',
+        f"[0:v]subtitles=tmp/{k}.ass:fontsdir=C\\\\:/Windows/Fonts,format=yuv420p[v];[1:a]atrim=0:{DUR},loudnorm=I=-15:TP=-1.5:LRA=7,afade=t=in:d=0.3,afade=t=out:st={DUR-0.4}:d=0.4,aresample=48000,aformat=channel_layouts=stereo[a]",
         '-map', '[v]', '-map', '[a]', '-t', str(DUR), '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'../vozduh_{k}.mp4'], check=True)
     print('ok', k)
