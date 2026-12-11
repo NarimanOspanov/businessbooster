@@ -6714,7 +6714,7 @@ async function instaNarimanTap(acct, igsid, cid, key) {
     if (cid) { await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {}); await db.instaCommentEventIgsid(cid, igsid).catch(() => {}); }
     return;
   }
-  NARIMAN_GATE.delete(igsid);
+  NARIMAN_GATE.delete(igsid); NARIMAN_OFFER.delete(igsid); // гид отдан — «спасибо» больше не считаем нажатием
   await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, g.give);
   if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (follows ? "" : " (подписка не видна, повторное нажатие)")).catch(() => {});
 }
@@ -6861,8 +6861,12 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
   // 08.12.2026: ключ кнопки — любой из NARIMAN_GUIDES (раньше был список NPR|CR|CL, и кнопки NPD/NST молча не работали)
   const pKey = payload.slice(0, 3), pGuide = /^N[A-Z]{2}:/.test(payload) && NARIMAN_GUIDES.some((g) => g.key === pKey);
-  const nGate = nAcct && !pGuide && (/подписал|^\s*(\+|➕|плюс)/i.test(nText) || /^\W*(гид|база|ссылк\w*|хочу)\W*$/i.test(nText)) ? await narimanGateFind(igsid) : null;
-  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || (/^\W*(гид|база|ссылк\w*|хочу)\W*$/i.test(nText) && nGate))) {
+  // 11.12.2026: кнопку видят не все (бизнес-аккаунты, старые версии; исчезает, если что-то написать) —
+  // daumenov_zhalgas ответил «Пришлю», «Келмеді». Любой короткий ответ (≤40 символов) тому, кому мы
+  // отправили предложение и гид ещё не отдали, считаем нажатием кнопки.
+  const nShort = nText.trim().length > 0 && nText.trim().length <= 40;
+  const nGate = nAcct && !pGuide && (/подписал|^\s*(\+|➕|плюс)/i.test(nText) || nShort) ? await narimanGateFind(igsid) : null;
+  if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || nGate)) {
     if (pGuide) await narimanGateFind(igsid); // восстановить «ждём подписку» после перезапуска
     const gate = nGate || NARIMAN_GATE_OR_OFFER(igsid);
     const key = pGuide ? pKey : nWord ? nWord.key : gate ? gate.key : "NPR";
