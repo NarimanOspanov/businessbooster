@@ -6698,25 +6698,55 @@ async function narimanGateFind(igsid) {
   const g = ev && NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name));
   if (!g) return null;
   const at = ev.status === "asked" && ev.tap_at ? new Date(ev.tap_at).getTime() : 0;
-  if (at) NARIMAN_GATE.set(igsid, { key: g.key, cid: ev.comment_id, at }); // для правила «второе нажатие в течение 6 ч»
+  if (at) NARIMAN_GATE.set(igsid, { key: g.key, cid: ev.comment_id, at, n: /перепроверка/.test(ev.note || "") ? 2 : 1 }); // для правила «второе нажатие в течение 6 ч»
   return { key: g.key, cid: ev.comment_id, at };
 }
 async function instaNarimanTap(acct, igsid, cid, key) {
   const g = narimanGuide(key);
   const prev = NARIMAN_GATE.get(igsid);
-  let follows = false;
-  try { follows = (await INSTA.userFollows(igsid, acct.token)).follows; } catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); }
-  if (!follows && !(prev && prev.key === g.key && Date.now() - prev.at < 6 * 3600e3)) {
-    NARIMAN_GATE.set(igsid, { key: g.key, cid, at: Date.now() });
+  const follows = await narimanFollows(acct, igsid);
+  // 11.12.2026: раньше со 2-го нажатия «Я подписался» гид отдавали на слово — 47 из 63 так и не подписались.
+  // Теперь: 1-е нажатие — просим подписаться; 2-е — минуту перепроверяем подписку, нет — «пока не вижу»;
+  // на слово — только с 3-го нажатия (n = сколько раз уже просили подписаться).
+  const n = prev && prev.key === g.key && Date.now() - prev.at < 6 * 3600e3 ? prev.n || 1 : 0;
+  if (!follows && n === 0) {
+    NARIMAN_GATE.set(igsid, { key: g.key, cid, at: Date.now(), n: 1 });
     await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
-      (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид") + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " здесь, в Instagram (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
+      narimanWhat1(g) + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " здесь, в Instagram (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
       g.key + ":" + (cid || "x"), "Я подписался ✅");
     if (cid) { await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {}); await db.instaCommentEventIgsid(cid, igsid).catch(() => {}); }
     return;
   }
+  if (!follows) {
+    if (prev && prev.checking) return; // уже перепроверяем — повторные нажатия не плодим
+    cid = cid || prev.cid;
+    if (n >= 2) return narimanGive(acct, igsid, cid, g, "подписка не видна, 3-е нажатие — на слово");
+    NARIMAN_GATE.set(igsid, { ...prev, checking: true });
+    await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, "Проверяю подписку… ⏳").catch(() => {});
+    (async () => { // в фоне, чтобы не держать вебхук
+      for (const ms of [15e3, 20e3, 25e3]) {
+        await new Promise((r) => setTimeout(r, ms));
+        if (await narimanFollows(acct, igsid)) return narimanGive(acct, igsid, cid, g, "подписка появилась при перепроверке");
+      }
+      NARIMAN_GATE.set(igsid, { key: g.key, cid, at: Date.now(), n: 2 });
+      await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
+        "Пока не вижу подписку 🙁 Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя вверху → «Подписаться») и нажми ещё раз 👇",
+        g.key + ":" + (cid || "x"), "Я подписался ✅");
+      if (cid) await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку (перепроверка — не видна)").catch(() => {});
+    })().catch((err) => console.log("[insta-hook] nariman перепроверка " + igsid + ": " + err.message));
+    return;
+  }
+  return narimanGive(acct, igsid, cid, g, "");
+}
+const narimanWhat1 = (g) => (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид");
+async function narimanFollows(acct, igsid) {
+  try { return (await INSTA.userFollows(igsid, acct.token)).follows; }
+  catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); return false; }
+}
+async function narimanGive(acct, igsid, cid, g, why) {
   NARIMAN_GATE.delete(igsid); NARIMAN_OFFER.delete(igsid); // гид отдан — «спасибо» больше не считаем нажатием
   await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, g.give);
-  if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (follows ? "" : " (подписка не видна, повторное нажатие)")).catch(() => {});
+  if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (why ? " (" + why + ")" : "")).catch(() => {});
 }
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, fromId) {
   const byWord = NARIMAN_GUIDES.find((g) => g.word.test(text));
