@@ -6743,9 +6743,11 @@ async function narimanFollows(acct, igsid) {
   try { return (await INSTA.userFollows(igsid, acct.token)).follows; }
   catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); return false; }
 }
+// 11.12.2026: хвост к каждому выданному гиду — чтобы не отписывались сразу после получения
+const NARIMAN_TAIL = "\n\nСпасибо за подписку 🙌 Впереди много полезного: новые гиды, подборки и разборы. Оставайся с нами — будет интересно!";
 async function narimanGive(acct, igsid, cid, g, why) {
   NARIMAN_GATE.delete(igsid); NARIMAN_OFFER.delete(igsid); // гид отдан — «спасибо» больше не считаем нажатием
-  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, g.give);
+  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, g.give + NARIMAN_TAIL);
   if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (why ? " (" + why + ")" : "")).catch(() => {});
 }
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, fromId) {
@@ -6765,7 +6767,7 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, 
   try {
     // 10.12.2026: уже получал гид после проверки подписки → подписан, ссылку сразу (узнать подписку до ответа человека API не даёт: «User consent is required»).
     if (await db.instaNarimanSubscriber(acct.acc, uname).catch(() => false)) {
-      await INSTA.privateReply(acct.ig_user_id, acct.token, cid, "Привет! " + g.give);
+      await INSTA.privateReply(acct.ig_user_id, acct.token, cid, "Привет! " + g.give + NARIMAN_TAIL);
       await INSTA.replyComment(cid, acct.token, "Отправил тебе в директ 📩").catch(() => {});
       await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы) (уже подписчик, сразу)").catch(() => {});
       return;
@@ -7095,7 +7097,7 @@ async function instaNarimanRemind() {
       let follows = false;
       try { follows = (await INSTA.userFollows(ev.igsid, acct.token)).follows; } catch { /* не знаем — напомним */ }
       if (follows) {
-        await INSTA.sendMessage(acct.ig_user_id, acct.token, ev.igsid, g.give);
+        await INSTA.sendMessage(acct.ig_user_id, acct.token, ev.igsid, g.give + NARIMAN_TAIL);
         await db.instaCommentEventSet(ev.comment_id, "sent", g.name + " отправлен(ы) (напоминание: подписка уже есть)").catch(() => {});
         continue;
       }
