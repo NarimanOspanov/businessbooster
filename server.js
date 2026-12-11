@@ -6744,9 +6744,8 @@ async function narimanFollows(acct, igsid) {
   catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); return false; }
 }
 // 11.12.2026: хвост к каждому выданному гиду — чтобы не отписывались сразу после получения
-// 11.12.2026: у всех гидов есть казахская версия /<гид>/kk/ — добавляем ссылку сразу под русской
-const NARIMAN_KK = /(https:\/\/openschool\.work\/(ai-certs|claude-start|pinduoduo|startups|claude)\/)/;
-function narimanGiveText(g) { return g.give.replace(NARIMAN_KK, "$1\nҚазақша: $1kk/"); }
+// 11.12.2026: у всех гидов есть казахская версия /<гид>/kk/ — переключатель в шапке страницы
+function narimanGiveText(g) { return g.give; } // язык выбирают на самой странице (Рус | Қаз), по умолчанию русский
 const NARIMAN_TAIL = "\n\nСпасибо за подписку 🙌 Впереди много полезного: новые гиды, подборки и разборы. Оставайся с нами — будет интересно!";
 async function narimanGive(acct, igsid, cid, g, why) {
   NARIMAN_GATE.delete(igsid); NARIMAN_OFFER.delete(igsid); // гид отдан — «спасибо» больше не считаем нажатием
