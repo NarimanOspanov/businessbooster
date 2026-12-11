@@ -2,9 +2,17 @@
 import subprocess, os
 FF = 'C:/Users/nariman_ospanov/Downloads/bbooster/node_modules/ffmpeg-static/ffmpeg.exe'
 SS, DUR = 0.8, 10.0
+import sys
 V = {'A': 'Как накопить на квартиру за 1 год\\Nс зарплатой 200 тысяч',
      'B': 'Как привлечь $300 000 инвестиций,\\Nесли у тебя только идея',
-     'C': 'Как выйти на пассивный доход\\N1 млн ₸ в месяц'}
+     'C': 'Как выйти на пассивный доход\\N1 млн ₸ в месяц',
+     'D': 'Как накопить на первоначалку за 1 год\\Nпри зарплате 250 тысяч',
+     'E': 'Как закрыть все кредиты\\Nза 3 месяца',
+     'F': 'Как жить на 50 000 ₸ в месяц\\nи ни в чём себе не отказывать'.replace('\\n','\\N'),
+     'G': 'Как заработать первый миллион\\Nбез вложений',
+     'H': 'Как зарабатывать в долларах\\Nбез опыта и английского',
+     'I': 'Как просыпаться в 5 утра\\Nи любить это'}
+if len(sys.argv) > 1: V = {k: V[k] for k in sys.argv[1:]}
 os.makedirs('tmp', exist_ok=True)
 if not os.path.exists('tmp/v.mp4'):
     subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-y', '-ss', str(SS), '-t', str(DUR), '-i', 'take.mov', '-map', '0:v:0', '-vf',
