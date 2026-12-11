@@ -1,7 +1,7 @@
 # «Воздуханство» (11.12.2026): дубль IMG_3098 без голоса, под ветер (ElevenLabs SFX), сверху тема-«совет». python build.py → ../vozduh_{A,B,C}.mp4
 import subprocess, os
 FF = 'C:/Users/nariman_ospanov/Downloads/bbooster/node_modules/ffmpeg-static/ffmpeg.exe'
-SS, DUR = 0.8, 12.5
+SS, DUR = 0.8, 10.0
 V = {'A': 'Как накопить на квартиру за 1 год\\Nс зарплатой 200 тысяч',
      'B': 'Как привлечь $300 000 инвестиций,\\Nесли у тебя только идея',
      'C': 'Как выйти на пассивный доход\\N1 млн ₸ в месяц'}
@@ -25,7 +25,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 for k, t in V.items():
     open(f'tmp/{k}.ass', 'w', encoding='utf-8').write(HEAD + f'Dialogue: 0,0:00:00.00,0:00:{DUR:05.2f},T,,0,0,0,,{{\\pos(540,1180)}}{t}\n')
-    subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-y', '-i', 'tmp/v.mp4', '-stream_loop', '-1', '-i', 'wind2.mp3', '-filter_complex',
-        f"[0:v]subtitles=tmp/{k}.ass:fontsdir=C\\\\:/Windows/Fonts,format=yuv420p[v];[1:a]atrim=0:{DUR},loudnorm=I=-15:TP=-1.5:LRA=7,afade=t=in:d=0.3,afade=t=out:st={DUR-0.4}:d=0.4,aresample=48000,aformat=channel_layouts=stereo[a]",
+    subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-y', '-i', 'tmp/v.mp4', '-stream_loop', '-1', '-i', 'wind_orig.m4a', '-filter_complex',
+        f"[0:v]subtitles=tmp/{k}.ass:fontsdir=C\\\\:/Windows/Fonts,format=yuv420p[v];[1:a]atrim=0:{DUR},anull,afade=t=in:d=0.3,afade=t=out:st={DUR-0.4}:d=0.4,aresample=48000,aformat=channel_layouts=stereo[a]",
         '-map', '[v]', '-map', '[a]', '-t', str(DUR), '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'../vozduh_{k}.mp4'], check=True)
     print('ok', k)
