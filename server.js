@@ -6699,7 +6699,7 @@ async function narimanGateFind(igsid, acct) {
     const u = ((await (await fetch("https://graph.instagram.com/v23.0/" + encodeURIComponent(igsid) + "?fields=username&access_token=" + encodeURIComponent(acct.token))).json()) || {}).username;
     if (u) ev = await db.instaNarimanLastOfferByName(u, igsid).catch(() => null);
   } catch { /* без имени не найти */ }
-  const g = ev && NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name));
+  const g = ev && (NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name)) || NARIMAN_GUIDES.find((x) => x.word.test(String(ev.text || "")))); // у досланных вручную note пустой — гид по тексту комментария
   if (!g) return null;
   const at = ev.status === "asked" && ev.tap_at ? new Date(ev.tap_at).getTime() : 0;
   if (at) NARIMAN_GATE.set(igsid, { key: g.key, cid: ev.comment_id, at, n: /перепроверка/.test(ev.note || "") ? 2 : 1 }); // для правила «второе нажатие в течение 6 ч»

@@ -4625,7 +4625,7 @@ async function instaNarimanLastOffer(igsid) {
   const pool = await getPool();
   await ensureInsta();
   const r = await pool.request().input("g", sql.NVarChar(40), String(igsid)).query(`
-    SELECT TOP 1 comment_id, status, note, tap_at FROM dbo.insta_comment_events
+    SELECT TOP 1 comment_id, status, note, tap_at, text FROM dbo.insta_comment_events
     WHERE acc = 'nariman' AND igsid = @g AND status IN ('replied', 'asked') AND at >= DATEADD(day, -7, SYSUTCDATETIME())
     ORDER BY at DESC`);
   return r.recordset[0] || null;
@@ -4636,7 +4636,7 @@ async function instaNarimanLastOfferByName(username, igsid) {
   const pool = await getPool();
   await ensureInsta();
   const r = await pool.request().input("u", sql.NVarChar(100), String(username)).query(`
-    SELECT TOP 1 comment_id, status, note, tap_at FROM dbo.insta_comment_events
+    SELECT TOP 1 comment_id, status, note, tap_at, text FROM dbo.insta_comment_events
     WHERE acc = 'nariman' AND username = @u AND igsid IS NULL AND status IN ('replied', 'asked') AND at >= DATEADD(day, -7, SYSUTCDATETIME())
     ORDER BY at DESC`);
   const ev = r.recordset[0] || null;
