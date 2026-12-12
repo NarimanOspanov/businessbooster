@@ -6691,10 +6691,14 @@ const NARIMAN_GATE = new Map();
 const NARIMAN_OFFER = new Map();
 const NARIMAN_GATE_OR_OFFER = (igsid) => NARIMAN_GATE.get(igsid) || NARIMAN_OFFER.get(igsid) || null;
 // 10.12.2026: если в памяти нет (сервер перезапускался) — берём из базы последнее предложение/«ждём подписку».
-async function narimanGateFind(igsid) {
+async function narimanGateFind(igsid, acct) {
   const mem = NARIMAN_GATE_OR_OFFER(igsid);
   if (mem) return mem;
-  const ev = await db.instaNarimanLastOffer(igsid).catch(() => null);
+  let ev = await db.instaNarimanLastOffer(igsid).catch(() => null);
+  if (!ev && acct && acct.token) try { // 12.12.2026: досланные вручную предложения без igsid — «Гид» от _kydyrova001_ терялся
+    const u = ((await (await fetch("https://graph.instagram.com/v23.0/" + encodeURIComponent(igsid) + "?fields=username&access_token=" + encodeURIComponent(acct.token))).json()) || {}).username;
+    if (u) ev = await db.instaNarimanLastOfferByName(u, igsid).catch(() => null);
+  } catch { /* без имени не найти */ }
   const g = ev && NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name));
   if (!g) return null;
   const at = ev.status === "asked" && ev.tap_at ? new Date(ev.tap_at).getTime() : 0;
@@ -6899,9 +6903,9 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   // daumenov_zhalgas ответил «Пришлю», «Келмеді». Любой короткий ответ (≤40 символов) тому, кому мы
   // отправили предложение и гид ещё не отдали, считаем нажатием кнопки.
   const nShort = nText.trim().length > 0 && nText.trim().length <= 40;
-  const nGate = nAcct && !pGuide && (/подписал|^\s*(\+|➕|плюс)/i.test(nText) || nShort) ? await narimanGateFind(igsid) : null;
+  const nGate = nAcct && !pGuide && (/подписал|^\s*(\+|➕|плюс)/i.test(nText) || nShort) ? await narimanGateFind(igsid, nAcct) : null;
   if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || nGate)) {
-    if (pGuide) await narimanGateFind(igsid); // восстановить «ждём подписку» после перезапуска
+    if (pGuide) await narimanGateFind(igsid, nAcct); // восстановить «ждём подписку» после перезапуска
     const gate = nGate || NARIMAN_GATE_OR_OFFER(igsid);
     const key = pGuide ? pKey : nWord ? nWord.key : gate ? gate.key : "NPR";
     const c = pGuide && /^N[A-Z]{2}:\d+$/.test(payload) ? payload.slice(4) : !pGuide && gate ? gate.cid : null;
