@@ -6662,7 +6662,7 @@ const NARIMAN_GUIDES = [
   { key: "NCR", what: "гид «Бесплатные сертификаты по ИИ»", short: "Гид «Бесплатные сертификаты по ИИ» готов 👇", caption: /сертифик/i, word: /серт|sert/i, name: "гид по сертификатам", button: "Получить гид",
     offer: "Привет! Гид «Бесплатные сертификаты по ИИ» готов: 4 главных от Anthropic, OpenAI, Google и IBM + ещё 16, всё пошагово со ссылками. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/ai-certs/\n\nСамый быстрый старт — кнопка «Скопировать сообщение для ИИ» вверху страницы: вставь его в ChatGPT или Claude, и он проведёт по шагам." },
-  { key: "NCL", what: "гид «Claude с нуля за выходные»", short: "Гид «Claude с нуля за выходные» готов 👇", caption: /с нуля/i, word: /^\W*(клод|claude)\W*$/i, name: "гид по Claude", button: "Получить гид",
+  { key: "NCL", what: "гид «Claude с нуля за выходные»", short: "Гид «Claude с нуля за выходные» готов 👇", caption: /с нуля/i, word: /^\W*(клод|claude)\W*$/i, name: "гид по Claude", button: "Получить гид", tpl: true, open: "Открыть гид",
     offer: "Привет! Гид «Claude с нуля за выходные» готов: 10 шагов с готовыми промптами — от регистрации до задач по расписанию. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/claude-start/\n\nПод каждым шагом есть промпт с кнопкой «Копировать» — вставляй в Claude и пробуй сразу. В конце страницы есть сообщение, после которого Claude сам проведёт тебя по всем шагам." },
   // 08.12.2026: рилс «Pinduoduo + Claude» — кодовое слово «ПИНДОДО» (09.12: любые написания — Пинододо, Пин дуо дуо, Пдд, 拼多多, Pinduodui…; «Indio» — автозамена iPhone) (а также ПИНДУО/ПИНДУОДУО) (или «+») под роликом → /pinduoduo/
@@ -6715,7 +6715,7 @@ async function instaNarimanTap(acct, igsid, cid, key) {
   const n = prev && prev.key === g.key && Date.now() - prev.at < 6 * 3600e3 ? prev.n || 1 : 0;
   if (!follows && n === 0) {
     NARIMAN_GATE.set(igsid, { key: g.key, cid, at: Date.now(), n: 1 });
-    await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
+    await narimanSendBtn((t, b, bt) => INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, t, b, bt), g,
       narimanWhat1(g) + " — для подписчиков 🙂 Подпишись на @" + (acct.username || "nariman_ovv") + " здесь, в Instagram (нажми на имя вверху → «Подписаться») и нажми кнопку 👇\nЕсли кнопки не видно — напиши сюда «подписался».",
       g.key + ":" + (cid || "x"), "Я подписался ✅");
     if (cid) { await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку").catch(() => {}); await db.instaCommentEventIgsid(cid, igsid).catch(() => {}); }
@@ -6733,7 +6733,7 @@ async function instaNarimanTap(acct, igsid, cid, key) {
         if (await narimanFollows(acct, igsid)) return narimanGive(acct, igsid, cid, g, "подписка появилась при перепроверке");
       }
       NARIMAN_GATE.set(igsid, { key: g.key, cid, at: Date.now(), n: 2 });
-      await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid,
+      await narimanSendBtn((t, b, bt) => INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, t, b, bt), g,
         "Пока не вижу подписку 🙁 Подпишись на @" + (acct.username || "nariman_ovv") + " (нажми на имя вверху → «Подписаться») и нажми ещё раз 👇",
         g.key + ":" + (cid || "x"), "Я подписался ✅");
       if (cid) await db.instaCommentEventSet(cid, "asked", g.name + ": ждём подписку (перепроверка — не видна)").catch(() => {});
@@ -6751,9 +6751,20 @@ async function narimanFollows(acct, igsid) {
 // 11.12.2026: у всех гидов есть казахская версия /<гид>/kk/ — переключатель в шапке страницы
 function narimanGiveText(g) { return g.give; } // язык выбирают на самой странице (Рус | Қаз), по умолчанию русский
 const NARIMAN_TAIL = "\n\nСпасибо за подписку 🙌 Впереди много полезного: новые гиды, подборки и разборы. Оставайся с нами — будет интересно!";
+// 14.12.2026: у гидов с tpl: true кнопки внутри сообщения (button template, как у ManyChat), пока тест на одном гиде.
+// Если Instagram шаблон не принял — то же сообщение по-старому (быстрый ответ / ссылка текстом).
+async function narimanSendBtn(send, g, text, payload, title) {
+  if (g.tpl && payload) try { return await send(text, { buttons: [{ title, payload }] }); } catch (err) { console.log("[insta-hook] nariman шаблон-кнопка: " + err.message); }
+  return send(text, payload, title);
+}
+async function narimanSendGive(send, g, prefix) {
+  const url = g.tpl ? (String(g.give).match(/https?:\/\/\S+/) || [])[0] : null;
+  if (url) try { return await send((prefix + g.give.replace(url, "").replace(/\n{3,}/g, "\n\n") + NARIMAN_TAIL).trim(), { buttons: [{ title: g.open || "Открыть", url }] }); } catch (err) { console.log("[insta-hook] nariman шаблон-ссылка: " + err.message); }
+  return send(prefix + narimanGiveText(g) + NARIMAN_TAIL);
+}
 async function narimanGive(acct, igsid, cid, g, why) {
   NARIMAN_GATE.delete(igsid); NARIMAN_OFFER.delete(igsid); // гид отдан — «спасибо» больше не считаем нажатием
-  await INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, narimanGiveText(g) + NARIMAN_TAIL);
+  await narimanSendGive((t, b, bt) => INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, t, b, bt), g, "");
   if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (why ? " (" + why + ")" : "")).catch(() => {});
 }
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, fromId) {
@@ -6773,13 +6784,13 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, 
   try {
     // 10.12.2026: уже получал гид после проверки подписки → подписан, ссылку сразу (узнать подписку до ответа человека API не даёт: «User consent is required»).
     if (await db.instaNarimanSubscriber(acct.acc, uname).catch(() => false)) {
-      await INSTA.privateReply(acct.ig_user_id, acct.token, cid, "Привет! " + narimanGiveText(g) + NARIMAN_TAIL);
+      await narimanSendGive((t, b, bt) => INSTA.privateReply(acct.ig_user_id, acct.token, cid, t, b, bt), g, "Привет! ");
       await INSTA.replyComment(cid, acct.token, "Отправил тебе в директ 📩").catch(() => {});
       await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы) (уже подписчик, сразу)").catch(() => {});
       return;
     }
     // 10.12.2026: коротко — кнопка видна сразу, без прокрутки (58% не нажимали).
-    await INSTA.privateReply(acct.ig_user_id, acct.token, cid, (g.short || g.offer) + "\nЖми кнопку — пришлю.\n\nНет кнопки? Ответь «гид».", g.key + ":" + cid, g.button);
+    await narimanSendBtn((t, b, bt) => INSTA.privateReply(acct.ig_user_id, acct.token, cid, t, b, bt), g, (g.short || g.offer) + "\nЖми кнопку — пришлю.\n\nНет кнопки? Ответь «гид».", g.key + ":" + cid, g.button);
     await INSTA.replyComment(cid, acct.token, "Отправил тебе в директ 📩 Нет в сообщениях? Открой директ → «Запросы» (вверху справа)").catch(() => {});
     await db.instaCommentEventSet(cid, "replied", g.name).catch(() => {});
     if (fromId) await db.instaCommentEventIgsid(cid, String(fromId)).catch(() => {});
@@ -6893,7 +6904,8 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   if (!m.sender || !msg || msg.is_echo) return; // свои же сообщения
   if (!cfg.reply || !verified) return;
   const igsid = String(m.sender.id);
-  const payload = (msg.quick_reply && msg.quick_reply.payload) || "";
+  // 14.12.2026: кнопка внутри сообщения (button template) приходит как m.postback, а не как quick_reply
+  const payload = (msg.quick_reply && msg.quick_reply.payload) || (m.postback && m.postback.payload) || "";
   // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
   const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
@@ -9042,7 +9054,7 @@ http
           await db.instaAccountSet(C.acc, { token: tok, ig_user_id: String(who.user_id || who.id), username: who.username || null, token_exp: exp });
           // подписка аккаунта на события комментариев и сообщений (если уже подписан — не мешает)
           let sub = null;
-          try { const r = await fetch("https://graph.instagram.com/v23.0/me/subscribed_apps?subscribed_fields=comments,messages&access_token=" + encodeURIComponent(tok), { method: "POST" }); sub = (await r.json()).success === true; } catch { sub = false; }
+          try { const r = await fetch("https://graph.instagram.com/v23.0/me/subscribed_apps?subscribed_fields=comments,messages,messaging_postbacks&access_token=" + encodeURIComponent(tok), { method: "POST" }); sub = (await r.json()).success === true; } catch { sub = false; }
           send(200, { ok: true, username: who.username || null, subscribed: sub });
         })().catch((e) => send(500, { ok: false, error: String(e.message).slice(0, 200) }));
         return;
@@ -12291,3 +12303,8 @@ p{color:#cfd6e4;font-size:17px;line-height:1.5}a{display:inline-block;margin-top
     });
   })
   .listen(PORT, () => console.log(`Saudager running on port ${PORT}`));
+// 14.12.2026: подписка Instagram-аккаунтов на нажатия кнопок внутри сообщений (messaging_postbacks) — один раз при старте, повтор не мешает.
+setTimeout(() => db.instaAccounts().then((accs) => Promise.all(accs.filter((a) => a.token).map((a) =>
+  fetch("https://graph.instagram.com/v23.0/me/subscribed_apps?subscribed_fields=comments,messages,messaging_postbacks&access_token=" + encodeURIComponent(a.token), { method: "POST" })
+    .then((r) => r.json()).then((j) => console.log("[insta] подписка " + a.acc + ": " + JSON.stringify(j).slice(0, 200)))
+    .catch((e) => console.log("[insta] подписка " + a.acc + ": " + e.message))))).catch(() => {}), 20000);

@@ -534,12 +534,21 @@ async function findByCaption(userId, token, mark) {
 // Приватный ответ на комментарий — сообщение в директ автору комментария
 // (Instagram разрешает в течение 7 дней после комментария, один раз).
 async function igMessage(userId, token, recipient, text, buttonPayload, buttonTitle) {
+  // 14.12.2026: кнопки внутри сообщения (button template, как в ManyChat): buttonPayload = { buttons: [{ title, payload } | { title, url }] } (до 3).
+  // Нажатие postback-кнопки приходит событием messaging.postback (нужна подписка messaging_postbacks), url-кнопка просто открывает ссылку.
+  if (buttonPayload && !Array.isArray(buttonPayload) && Array.isArray(buttonPayload.buttons)) {
+    const buttons = buttonPayload.buttons.slice(0, 3).map((b) => b.url ? { type: "web_url", url: String(b.url), title: String(b.title).slice(0, 20) } : { type: "postback", title: String(b.title).slice(0, 20), payload: String(b.payload) });
+    return igSend(userId, token, recipient, { attachment: { type: "template", payload: { template_type: "button", text: String(text).slice(0, 640), buttons } } });
+  }
   const message = { text: String(text).slice(0, 1000) };
   // Кнопка — «быстрый ответ»: нажатие приходит нам событием messages, и
   // после него Instagram разрешает спросить, подписан ли человек.
   // Несколько кнопок — массив { title, payload } (до 13, как разрешает Instagram).
   if (Array.isArray(buttonPayload)) message.quick_replies = buttonPayload.slice(0, 13).map((b) => ({ content_type: "text", title: String(b.title).slice(0, 20), payload: String(b.payload) }));
   else if (buttonPayload) message.quick_replies = [{ content_type: "text", title: String(buttonTitle || "Получить номер").slice(0, 20), payload: String(buttonPayload) }];
+  return igSend(userId, token, recipient, message);
+}
+async function igSend(userId, token, recipient, message) {
   const r = await fetch(GRAPH + "/" + userId + "/messages", {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ recipient: recipient, message: message }),
