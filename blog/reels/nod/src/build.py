@@ -1,5 +1,5 @@
 # Рилс «О мой бэкхенд» по референсу ref.mp4: склейка клипов IMG_*.mov под музыку референса. python build.py → ../o_moy_backhand.mp4
-import subprocess
+import subprocess, sys
 FF = 'C:/Users/nariman_ospanov/Downloads/bbooster/node_modules/ffmpeg-static/ffmpeg.exe'
 # (клип, старт, длительность) — тайминг как в референсе
 # склейки совпадают со склейками референса (по музыке): легенды берём из ref.mp4 как есть.
@@ -20,7 +20,11 @@ CUTS = [('3120', 2.4, 1.5, 1, None),     # Ермек бьёт
         ('3123', 0.9, 1.5, 1, None),      # Ермек кивает
         ('3148', 3.6, 1.6, 1, None),      # киваю ему (смотрю в его сторону)
         ('3153', 2.55, 1.475, 1, (1.7, 0.55, 0.47))]  # бью мимо, мяч улетает; контакт (src 2.95) = удар в музыке 16.175
-TEXT = 'О мой бэкхенд'
+# python build.py [текст] [файл] — варианты с другим хуком; \N — перенос строки
+TEXT = sys.argv[1] if len(sys.argv) > 1 else 'О мой бэкхенд'
+OUT = sys.argv[2] if len(sys.argv) > 2 else '../o_moy_backhand.mp4'
+# третий аргумент — размер шрифта для длинного хука (тогда без растяжки по ширине)
+FS, SX = (int(sys.argv[3]), 100) if len(sys.argv) > 3 else (104, 122)
 open('t.ass', 'w', encoding='utf-8').write(f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -28,7 +32,7 @@ PlayResY: 1920
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: T,Arial,104,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,122,100,0,0,3,36,0,8,20,20,368,1
+Style: T,Arial,{FS},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,{SX},100,0,0,3,36,0,8,20,20,368,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -49,5 +53,5 @@ fl.append(''.join(f'[v{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=0,subtitle
 total = sum(c[2] for c in CUTS)
 subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-y', *inp, '-i', 'ref.mp4', '-filter_complex', ';'.join(fl),
                 '-map', '[v]', '-map', f'{n}:a', '-t', f'{total:.2f}', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium',
-                '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '../o_moy_backhand.mp4'], check=True)
+                '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', OUT], check=True)
 print('ok', total)
