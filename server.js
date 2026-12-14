@@ -12342,7 +12342,19 @@ p{color:#cfd6e4;font-size:17px;line-height:1.5}a{display:inline-block;margin-top
       res.writeHead(200, type === MIME[".html"] ? { "Content-Type": type, "Cache-Control": "no-cache" } : { "Content-Type": type }).end(data);
     });
   })
-  .listen(PORT, () => console.log(`Saudager running on port ${PORT}`));
+  .listen(PORT, () => {
+    console.log(`Saudager running on port ${PORT}`);
+    // Бот уникализации подключается сам: есть UNIQ_BOT_TOKEN — ставим вебхук.
+    if (process.env.UNIQ_BOT_TOKEN) {
+      const ub = require("./scripts/uniq-bot.js"), t = process.env.UNIQ_BOT_TOKEN;
+      ub.api(t, "setWebhook", { url: CANONICAL + "/api/uniq/webhook", secret_token: ub.webhookSecret(t), allowed_updates: ["message", "callback_query"] })
+        .then((r) => console.log("[uniq-bot] webhook:", r.ok ? "ok" : r.description))
+        .then(() => ub.api(t, "setMyCommands", { commands: ub.COMMANDS }))
+        .then(() => ub.api(t, "setMyDescription", { description: ub.PROFILE.description }))
+        .then(() => ub.api(t, "setMyShortDescription", { short_description: ub.PROFILE.short_description }))
+        .catch((e) => console.error("[uniq-bot]", e.message));
+    }
+  });
 // 14.12.2026: подписка Instagram-аккаунтов на нажатия кнопок внутри сообщений (messaging_postbacks) — один раз при старте, повтор не мешает.
 setTimeout(() => db.instaAccounts().then((accs) => Promise.all(accs.filter((a) => a.token).map((a) =>
   fetch("https://graph.instagram.com/v23.0/me/subscribed_apps?subscribed_fields=comments,messages,messaging_postbacks&access_token=" + encodeURIComponent(a.token), { method: "POST" })
