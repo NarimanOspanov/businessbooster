@@ -9556,6 +9556,46 @@ http
       return;
     }
 
+    // Бот уникализации рилсов (scripts/uniq-bot.js). Токен — UNIQ_BOT_TOKEN,
+    // пользоваться пока могут только BOT_ADMIN_TELEGRAM_IDS (или UNIQ_ALLOW_IDS).
+    if (urlPath === "/api/uniq/setup" || urlPath === "/api/uniq/webhook") {
+      const ub = require("./scripts/uniq-bot.js");
+      const token = process.env.UNIQ_BOT_TOKEN || "";
+      if (urlPath === "/api/uniq/webhook") {
+        if (!token) { res.writeHead(503).end(); return; }
+        if (req.headers["x-telegram-bot-api-secret-token"] !== ub.webhookSecret(token)) { res.writeHead(403).end(); return; }
+        res.writeHead(200, { "Content-Type": MIME[".json"] }).end("{}");
+        const allow = (process.env.UNIQ_ALLOW_IDS ? process.env.UNIQ_ALLOW_IDS.split(/[,\s]+/).filter(Boolean) : TG_ADMINS).map(String);
+        readBody(req)
+          .then((raw) => ub.handleUpdate(token, JSON.parse(raw || "{}"), process.env.UNIQ_OPEN === "1" ? null : allow))
+          .catch((e) => console.error("[uniq-bot]", e.message));
+        return;
+      }
+      const send = (code, obj) => {
+        res.writeHead(code, { "Content-Type": MIME[".json"], "Cache-Control": "no-store" });
+        res.end(JSON.stringify(obj, null, 2));
+      };
+      const want = KRISHA_JOB_KEY || KRISHA_PHONE_KEY;
+      if (!want || parsed.searchParams.get("key") !== want) return send(403, { ok: false, error: "bad_key" });
+      if (!token) return send(503, { ok: false, error: "нет UNIQ_BOT_TOKEN" });
+      (async () => {
+        const set = await ub.api(token, "setWebhook", {
+          url: CANONICAL + "/api/uniq/webhook",
+          secret_token: ub.webhookSecret(token),
+          allowed_updates: ["message", "callback_query"],
+          drop_pending_updates: true,
+        });
+        await ub.api(token, "setMyCommands", { commands: ub.COMMANDS });
+        await ub.api(token, "setMyDescription", { description: ub.PROFILE.description });
+        await ub.api(token, "setMyShortDescription", { short_description: ub.PROFILE.short_description });
+        const me = await ub.api(token, "getMe", {});
+        const info = await ub.api(token, "getWebhookInfo", {});
+        send(200, { ok: !!set.ok, set: set.description, bot: me.result ? "@" + me.result.username : null,
+                    webhook: info.result ? { url: info.result.url, lastError: info.result.last_error_message || null } : null });
+      })().catch((e) => send(500, { ok: false, error: String(e.message).slice(0, 160) }));
+      return;
+    }
+
     // Регистрация вебхука. Делается на сервере, а не снаружи: токен бота живёт
     // только здесь, а секрет вебхука из него и выводится.
     if (urlPath === "/api/telegram/setup") {
