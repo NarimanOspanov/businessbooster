@@ -7,7 +7,7 @@ const url = (f) => 'file:///' + path.join(__dirname, f).split(path.sep).join('/'
 (async () => {
   const b = await puppeteer.launch({ executablePath: CH, headless: 'new' });
   const p = await b.newPage(); await p.setViewport({ width: 1080, height: 740 });
-  await p.goto(url('top.html'), { waitUntil: 'networkidle0' });
+  await p.goto(url(process.env.TOP || 'top.html'), { waitUntil: 'networkidle0' });
   const s = JSON.parse(fs.readFileSync('sc.json', 'utf8'));
   await p.evaluate((s) => { window.SC = s.SC; window.setLang(s.LANG || 'ru'); }, s);
   fs.mkdirSync('tmp/fr', { recursive: true }); for (const f of fs.readdirSync('tmp/fr')) fs.unlinkSync('tmp/fr/' + f);

@@ -18,13 +18,16 @@ V = {
     'ruB': dict(lang='ru', hook=[('dodoh', 10, 23, set())], body=RU_BODY, title='Где ты переплачиваешь\\Nна Pinduoduo'),
     'ruC': dict(lang='ru', hook=[('dodoh', 24, 36, set())], body=RU_BODY, title='Pinduoduo дешёвый,\\Nесли знать 5 вещей'),
     'ruD': dict(lang='ru', hook=[('dodo5s', 0, 8, set())], body=[('dodo5s', 9, 56, set())], title='3 лайфхака Pinduoduo\\Nдля Казахстана'),
+    'ruT': dict(lang='ru', top='top_torg.html', scenes='torg', hook=[('dodot', 0, 12, set())], body=[('dodot', 13, 99, set())], title='Проблема не в цене\\Nна Pinduoduo'),
+    'ruTs': dict(lang='ru', top='top_torg.html', scenes='torg', hook=[('dodots', 0, 7, set())], body=[('dodots', 8, 49, set())], title='Про эту кнопку\\Nв Pinduoduo молчат'),
     'kkA': dict(lang='kk', hook=[('dodokk', 0, 7, set())], body=KK_BODY, title='Pinduoduo-ның\\N3 лайфхагы'),
     'kkB': dict(lang='kk', hook=[('dodokh', 8, 14, set())], body=KK_BODY, title='Pinduoduo-дан\\Nтапсырыс берсең'),
     'kkC': dict(lang='kk', hook=[('dodokh', 15, 18, {16})], body=KK_BODY, title='Pinduoduo-да\\Nсаудаласуға болады'),
 }
 SCENES = {'ru': [('Z', r'^(первое|во-первых)'), ('T', r'^(второе|во-вторых)'), ('R', r'^(третье|в-третьих)'), ('B', r'^четв'), ('C', r'^пятое'), ('H', r'^(ещё|остальные)')],
+          'torg': [('P', r'^продавцы'), ('K', r'^(внизу|это)$'), ('F', r'^(лучше|пишешь)'), ('O', r'^(оформляешь|главное)'), ('W', r'^только$'), ('H', r'^(все|готовые)$')],
           'kk': [('Z', r'^бірінші'), ('T', r'^екінші'), ('R', r'^үшінші'), ('H', r'^комментарийге')]}
-FIX = [(r'PinDodo', 'Pinduoduo'), (r'«3Z»', 'үш Z'), (r'^Z\.$', 'Z.'), (r'«Z»', 'Z'), (r'еслиии', 'если'), (r'«[Дд]одо»|«Dodo»', '«ДОДО»'), (r'^личкаға$', 'директке')]
+FIX = [(r'PinDodo', 'Pinduoduo'), (r'«3Z»', 'үш Z'), (r'^Z\.$', 'Z.'), (r'«Z»', 'Z'), (r'еслиии', 'если'), (r'«[Дд]одо»|«Dodo»', '«ДОДО»'), (r'^личкаға$', 'директке'), (r'^личку\.$', 'директ.')]
 
 def build(vid):
     cfg = V[vid]; clips = cfg['hook'] + cfg['body']
@@ -61,13 +64,13 @@ def build(vid):
     ff(*args, '-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-c:a', 'aac', '-b:a', '192k', 'tmp/face_cut.mp4')
     low = lambda t: t.strip('.,:;«»—!?').lower()
     st = []
-    for key, rx in SCENES[cfg['lang']]:
+    for key, rx in SCENES[cfg.get('scenes', cfg['lang'])]:
         hit = next((w for w in ws if w[0] >= S - 0.05 and re.search(rx, low(w[2]))), None)
         if hit: st.append((key, hit[0] - S))
     st[0] = (st[0][0], 0.0)
     SC = {k: [round(t, 3), round((st[j + 1][1] if j + 1 < len(st) else D - S) - t, 3)] for j, (k, t) in enumerate(st)}
     json.dump({'SC': SC, 'TOTAL': round(D - S, 3), 'LANG': cfg['lang']}, open('sc.json', 'w'))
-    subprocess.run(['node', 'render.js'], check=True)
+    subprocess.run(['node', 'render.js'], check=True, env={**os.environ, 'TOP': cfg.get('top', 'top.html')})
     def fix(t):
         for a, b in FIX: t = re.sub(a, b, t)
         return t
