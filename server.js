@@ -6923,8 +6923,10 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   if (nAcct && nAcct.token && (pGuide || nWord || /подписал|^\s*(\+|➕|плюс)/i.test(nText) || nGate)) {
     if (pGuide) await narimanGateFind(igsid, nAcct); // восстановить «ждём подписку» после перезапуска
     const gate = nGate || NARIMAN_GATE_OR_OFFER(igsid);
-    const key = pGuide ? pKey : nWord ? nWord.key : gate ? gate.key : "NPR";
+    let key = pGuide ? pKey : nWord ? nWord.key : gate ? gate.key : "NPR";
     const c = pGuide && /^N[A-Z]{2}:\d+$/.test(payload) ? payload.slice(4) : !pGuide && gate ? gate.cid : null;
+    // 14.12.2026: гид берём из пометки события (какой гид предложили под этим роликом), а не из кнопки — кнопки NDD ушли под старые ролики «Pinduoduo + Claude», пока подпись «Пиндодо» ловилась как «ДОДО».
+    if (c) { const evN = await db.instaCommentEventGet(c).catch(() => null); const gN = evN && NARIMAN_GUIDES.find((x) => String(evN.note || "").startsWith(x.name)); if (gN) key = gN.key; }
     if (c) await db.instaCommentEventTap(c).catch(() => {});
     await instaNarimanTap(nAcct, igsid, c, key);
     return;

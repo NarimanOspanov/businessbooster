@@ -4601,7 +4601,7 @@ async function instaCommentEventGet(commentId) {
   const pool = await getPool();
   await ensureInsta();
   return (await pool.request().input("cid", sql.NVarChar(40), String(commentId)).query(
-    "SELECT comment_id, acc, media_id, username, CAST(listing_id AS NVARCHAR(20)) AS listing_id, status, igsid FROM dbo.insta_comment_events WHERE comment_id = @cid")).recordset[0] || null;
+    "SELECT comment_id, acc, media_id, username, CAST(listing_id AS NVARCHAR(20)) AS listing_id, status, note, igsid FROM dbo.insta_comment_events WHERE comment_id = @cid")).recordset[0] || null;
 }
 async function instaCommentEventIgsid(commentId, igsid) {
   const pool = await getPool();
