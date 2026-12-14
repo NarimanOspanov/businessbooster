@@ -9,7 +9,7 @@ const url = (f) => 'file:///' + path.join(__dirname, f).split(path.sep).join('/'
   const p = await b.newPage(); await p.setViewport({ width: 1080, height: 740 });
   await p.goto(url('top.html'), { waitUntil: 'networkidle0' });
   const s = JSON.parse(fs.readFileSync('sc.json', 'utf8'));
-  await p.evaluate((s) => { window.SC = s.SC; }, s);
+  await p.evaluate((s) => { window.SC = s.SC; window.setLang(s.LANG || 'ru'); }, s);
   fs.mkdirSync('tmp/fr', { recursive: true }); for (const f of fs.readdirSync('tmp/fr')) fs.unlinkSync('tmp/fr/' + f);
   const N = Math.round(s.TOTAL * 30);
   for (let i = 0; i < N; i++) { await p.evaluate((t) => window.render(t), i / 30); await p.screenshot({ path: `tmp/fr/${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 }); }
