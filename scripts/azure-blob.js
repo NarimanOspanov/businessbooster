@@ -79,7 +79,8 @@ async function call(method, blobPath, query, body, type, extra) {
   const url = "https://" + cfg.host + "/" + cfg.container + blobPath + (qs ? "?" + qs : "");
   const r = await fetch(url, {
     method: method, headers: headers, body: body || undefined,
-    signal: AbortSignal.timeout(30000),
+    // Большие файлы (видео 20+ МБ) с медленного канала дольше 30 с.
+    signal: AbortSignal.timeout(30000 + Math.ceil((body ? Buffer.byteLength(body) : 0) / 1048576) * 10000),
   });
   return { ok: r.ok, status: r.status, text: r.ok ? "" : (await r.text()).slice(0, 200), url: url };
 }
