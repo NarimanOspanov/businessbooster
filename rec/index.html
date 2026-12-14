@@ -43,6 +43,8 @@ body.recording .panel{display:none}#live{position:fixed;left:0;right:0;bottom:0;
   </select></div>
   <div class="row"><button class="main" id="rec">● Запись</button><button id="try">Без записи</button></div>
   <div id="takes"></div>
+  <div class="row"><label style="flex:1;text-align:center;padding:12px;border:1px dashed #888;border-radius:12px;cursor:pointer">📱 Загрузить запись экрана / видео из галереи<input id="files" type="file" accept="video/*" multiple style="display:none"></label></div>
+  <div id="fst" style="padding:0 16px;color:#ffd43b;font-size:14px;min-height:1.2em"></div>
   <div class="hint">Дочитал раньше таймера — жми «■ Готово»: дубль сохранится и сам отправится Нариману (строка «Отправлено ✓»). «↺ Заново» — выбросить дубль и начать сначала. Отсчёт 3-2-1, дальше подсвечивается слово, которое пора говорить. Следующие строки видно заранее: если закончил раньше — можно сразу читать дальше, тайминг подгоню при монтаже.</div>
 </div>
 <div id="live"><button id="redo">↺ Заново</button><button id="abort">■ Готово</button></div>
@@ -266,6 +268,10 @@ const SCRIPTS = {
     'Комментарийге «ДОДО» деп жаз — гидті жіберемін.',
     'Сақтап қой және Қытайдан тапсырыс беретін досыңа жібер.',
   ] },
+  dodokfix: { name: 'dodokfix', lang: 'kk', title: 'ДОДО қаз — 2 фраза (қайта жазу)', lines: [
+    'Тапсырысты рәсімде, бірақ төлеме. Сатушы бағаны түсіреді.',
+    'Онда шынайы фото мен пікірлер бар.',
+  ] },
 };
 const CUR = SCRIPTS[new URLSearchParams(location.search).get('s')] || null;
 if (CUR) {
@@ -360,6 +366,20 @@ function upload(x) {
   $('upst').textContent = 'Отправляю…'; xhr.send(x.blob);
 }
 $('up').onclick = () => upload(view);
+// 14.12: записи экрана и любые видео из галереи — тем же путём в хранилище, по одному файлу
+$('files').onchange = async (e) => {
+  const fl = [...e.target.files]; e.target.value = ''; let ok = 0;
+  for (let i = 0; i < fl.length; i++) {
+    const file = fl[i], nm = 'scr_' + (CUR ? CUR.name + '_' : '') + file.name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) + '.' + ((file.name.split('.').pop() || 'mp4').toLowerCase());
+    const type = /quicktime|mov$/i.test(file.type + file.name) ? 'video/quicktime' : /webm/i.test(file.type) ? 'video/webm' : 'video/mp4';
+    pending++;
+    const r = await new Promise(res => { const xhr = new XMLHttpRequest(); xhr.open('POST', '/api/rec/upload?n=' + encodeURIComponent(nm)); xhr.setRequestHeader('Content-Type', type);
+      xhr.upload.onprogress = ev => { if (ev.lengthComputable) $('fst').textContent = 'Файл ' + (i + 1) + ' из ' + fl.length + ': ' + Math.round(ev.loaded / ev.total * 100) + '%'; };
+      xhr.onload = () => res(xhr.status === 200); xhr.onerror = () => res(false); xhr.send(file); });
+    pending--; if (r) ok++; else $('fst').textContent = 'Файл ' + (i + 1) + ' не отправился — выбери его ещё раз.';
+  }
+  $('fst').textContent = (ok === fl.length ? '✓ ' : '') + 'Отправлено файлов: ' + ok + ' из ' + fl.length;
+};
 function closeView() { $('play').pause(); $('view').style.display = 'none'; }
 function fname(x) { const ext = /mp4/.test(x.blob.type) ? 'mp4' : 'webm'; return `${CUR ? CUR.name : 'arman'}_${x.part}_dubl${x.n}.${ext}`; }
 $('rec').onclick = () => run(true);
