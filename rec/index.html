@@ -41,6 +41,14 @@ body.recording .panel{display:none}#live{position:fixed;left:0;right:0;bottom:0;
     <option value="main">2. Объяснение (2,6–45,5 с) — ровный фон</option>
     <option value="all">Всё подряд (0–45,5 с)</option>
   </select></div>
+  <div class="row"><select id="speed" title="Скорость суфлёра">
+    <option value="0.7">Скорость 0,7× — очень медленно</option>
+    <option value="0.8">Скорость 0,8× — медленнее</option>
+    <option value="0.9">Скорость 0,9×</option>
+    <option value="1">Скорость 1× — обычная</option>
+    <option value="1.1">Скорость 1,1× — быстрее</option>
+    <option value="1.2">Скорость 1,2×</option>
+  </select></div>
   <div class="row"><button class="main" id="rec">● Запись</button><button id="try">Без записи</button></div>
   <div id="takes"></div>
   <div class="row"><label style="flex:1;text-align:center;padding:12px;border:1px dashed #888;border-radius:12px;cursor:pointer">📱 Загрузить запись экрана / видео из галереи<input id="files" type="file" accept="video/*" multiple style="display:none"></label></div>
@@ -335,6 +343,9 @@ if (CUR) {
 const END = L[L.length - 1][1], HOOK = L[0][1];
 const $ = id => document.getElementById(id);
 const fmt = s => s.toFixed(1).replace('.', ',');
+// скорость суфлёра (15.12.2026): 0,8× — фразы идут медленнее; запоминается отдельно для каждого скрипта
+const SPK = 'rec-speed:' + (new URLSearchParams(location.search).get('s') || ''), speedOf = () => +(document.getElementById('speed') || {}).value || 1;
+addEventListener('DOMContentLoaded', () => { const el = document.getElementById('speed'); if (!el) return; try { el.value = localStorage.getItem(SPK) || '1'; } catch (e) { /* */ } el.onchange = () => { try { localStorage.setItem(SPK, el.value); } catch (e) { /* */ } }; });
 const TAIL = 2.5; // запас записи после последней фразы, с
 let lastRec = true, gen = 0, stream = null, rec = null, chunks = [], raf = 0, running = false, view = null;
 const takes = [];
@@ -397,8 +408,8 @@ async function run(record) {
   }
   await countdown(my);
   if (my !== gen) return;
-  const [a, b] = range(), t0 = performance.now(), dur = b - a + TAIL;
-  const tick = () => { if (my !== gen) return; const t = (performance.now() - t0) / 1000; show(t); if (t < dur) raf = requestAnimationFrame(tick); else { running = false; document.body.classList.remove('recording'); if (rec && rec.state === 'recording') rec.stop(); rec = null; beep(440, .25); } };
+  const [a, b] = range(), t0 = performance.now(), dur = b - a + TAIL, sp = speedOf();
+  const tick = () => { if (my !== gen) return; const t = (performance.now() - t0) / 1000 * sp; show(t); if (t < dur) raf = requestAnimationFrame(tick); else { running = false; document.body.classList.remove('recording'); if (rec && rec.state === 'recording') rec.stop(); rec = null; beep(440, .25); } };
   tick();
 }
 const PN = { hook: 'хук', main: 'объяснение', all: 'всё' };
