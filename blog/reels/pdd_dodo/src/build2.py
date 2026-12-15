@@ -20,12 +20,18 @@ V = {
     'ruD': dict(lang='ru', hook=[('dodo5s', 0, 8, set())], body=[('dodo5s', 9, 56, set())], title='3 лайфхака Pinduoduo\\Nдля Казахстана'),
     'ruT': dict(lang='ru', top='top_torg.html', scenes='torg', hook=[('dodot', 0, 12, set())], body=[('dodot', 13, 99, set())], title='Проблема не в цене\\Nна Pinduoduo'),
     'ruTs': dict(lang='ru', top='top_torg.html', scenes='torg', hook=[('dodots', 0, 7, set())], body=[('dodots', 8, 49, set())], title='Про эту кнопку\\Nв Pinduoduo молчат'),
+    # 15.12: ruA залетел (18K) — та же запись, лайфхаки в другом порядке, хук — пятый пункт (таможня), без «первое/второе…»
+    'ruR': dict(lang='ru', scenes='reo', hook=[('dodo5', 98, 103, set())], body=[('dodo5', 104, 110, set()), ('dodo5', 27, 50, {39, 40, 41}), ('dodo5', 75, 96, set()), ('dodo5', 11, 25, {21}), ('dodo5', 52, 73, set()), ('dodo5', 111, 136, set())], title='Pinduoduo: с 1 января\\Nновые правила таможни'),
+    # 15.12: короче — 3 лайфхака: таможня (хук) → торг → купоны ZZZ → CTA
+    'ru3': dict(lang='ru', scenes='reo3', hook=[('dodo5', 98, 103, set())], body=[('dodo5', 104, 110, set()), ('dodo5', 27, 50, {39, 40, 41}), ('dodo5', 11, 25, {21}), ('dodo5', 111, 136, set())], title='Pinduoduo: с 1 января\\Nновые правила таможни'),
     'kkA': dict(lang='kk', hook=[('dodokk', 0, 7, set())], body=KK_BODY, title='Pinduoduo-ның\\N3 лайфхагы'),
     'kkB': dict(lang='kk', hook=[('dodokh', 8, 14, set())], body=KK_BODY, title='Pinduoduo-дан\\Nтапсырыс берсең'),
     'kkC': dict(lang='kk', hook=[('dodokh', 15, 18, {16})], body=KK_BODY, title='Pinduoduo-да\\Nсаудаласуға болады'),
 }
 SCENES = {'ru': [('Z', r'^(первое|во-первых)'), ('T', r'^(второе|во-вторых)'), ('R', r'^(третье|в-третьих)'), ('B', r'^четв'), ('C', r'^пятое'), ('H', r'^(ещё|остальные)')],
           'torg': [('P', r'^продавцы'), ('K', r'^(внизу|это)$'), ('F', r'^(лучше|пишешь)'), ('O', r'^(оформляешь|главное)'), ('W', r'^только$'), ('H', r'^(все|готовые)$')],
+          'reo': [('C', r'^дорогую'), ('T', r'^продавцу'), ('B', r'^если'), ('Z', r'^набери'), ('R', r'^перед'), ('H', r'^ещё')],
+          'reo3': [('C', r'^дорогую'), ('T', r'^продавцу'), ('Z', r'^набери'), ('H', r'^ещё')],
           'kk': [('Z', r'^бірінші'), ('T', r'^екінші'), ('R', r'^үшінші'), ('H', r'^комментарийге')]}
 FIX = [(r'PinDodo', 'Pinduoduo'), (r'«3Z»', 'үш Z'), (r'^Z\.$', 'Z.'), (r'«Z»', 'Z'), (r'еслиии', 'если'), (r'«[Дд]одо»|«Dodo»', '«ДОДО»'), (r'^личкаға$', 'директке'), (r'^личку\.$', 'директ.')]
 
@@ -53,14 +59,13 @@ def build(vid):
         for tx, a, b in wl: ws.append((a - st + t0, b - st + t0, tx))
         t0 += en - st
     D = t0
-    fc = ''
+    # 15.12.2026: каждый кусок — отдельный вход с -ss/-to (куски одного дубля в другом порядке ломали trim: face_cut выходил 3:53)
+    fc, args = '', []
     for k, (f, st, en, _, _) in enumerate(spans):
-        i = inp[f]
-        fc += (f"[{i}:v]trim={st:.3f}:{en:.3f},setpts=PTS-STARTPTS,scale=1080:1920,setsar=1,fps=30[v{k}];"
-               f"[{i}:a]atrim={st:.3f}:{en:.3f},asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=mono,afade=t=in:d=0.02,afade=t=out:st={en-st-0.03:.3f}:d=0.03[a{k}];")
+        args += ['-ss', f'{st:.3f}', '-to', f'{en:.3f}', '-i', f + '_dubl1.mp4']
+        fc += (f"[{k}:v]setpts=PTS-STARTPTS,scale=1080:1920,setsar=1,fps=30[v{k}];"
+               f"[{k}:a]asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=mono,afade=t=in:d=0.02,afade=t=out:st={en-st-0.03:.3f}:d=0.03[a{k}];")
     fc += ''.join(f'[v{k}][a{k}]' for k in range(len(spans))) + f'concat=n={len(spans)}:v=1:a=1[v][a]'
-    args = []
-    for f in files: args += ['-i', f + '_dubl1.mp4']
     ff(*args, '-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-c:a', 'aac', '-b:a', '192k', 'tmp/face_cut.mp4')
     low = lambda t: t.strip('.,:;«»—!?').lower()
     st = []
