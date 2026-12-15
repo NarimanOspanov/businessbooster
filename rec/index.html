@@ -32,7 +32,7 @@ body.recording .panel{display:none}#live{position:fixed;left:0;right:0;bottom:0;
 #view .row{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 #vtitle{padding:calc(10px + env(safe-area-inset-top)) 16px 6px;color:var(--mut);font-size:14px}
 </style></head><body>
-<video id="src" playsinline autoplay muted></video><canvas id="cam" width="1080" height="1920"></canvas>
+<video id="src" playsinline autoplay muted></video><canvas id="cam" width="720" height="1280"></canvas>
 <div class="top"><div id="clock">0,0 с</div><div id="res"></div><div id="script"></div></div>
 <div id="big"></div>
 <div class="panel">
@@ -389,15 +389,16 @@ function show(t) {
   if (cur) cur.querySelectorAll('.w').forEach(s => { const x = W[i][+s.dataset.k]; s.classList.toggle('said', tt >= x.en); s.classList.toggle('now', tt >= x.st && tt < x.en); });
   if (i !== lastI) { lastI = i; const target = cur || lines[0]; if (target) { const prev = target.previousElementSibling; const off = prev ? prev.offsetTop + prev.offsetHeight * .35 : target.offsetTop; $('script').style.transform = `translateY(${-Math.max(0, off - 4)}px)`; } }
 }
-// камера отдаёт кадр в своём формате (часто горизонтальном) — рисуем его на холст 1080×1920 с обрезкой по центру и пишем уже холст: всегда вертикально 9:16
+// 15.12.2026: пишем 720×1280 — в 1080p телефон успевал 7–20 кадров/с вместо 30
+// камера отдаёт кадр в своём формате (часто горизонтальном) — рисуем его на холст 720×1280 с обрезкой по центру и пишем уже холст: всегда вертикально 9:16
 let recStream = null;
 async function cam() {
   if (recStream) return recStream;
-  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1920 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true } });
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true } });
   const v = $('src'); v.srcObject = stream; await v.play().catch(() => {});
   await new Promise(r => v.videoWidth ? r() : v.addEventListener('loadedmetadata', r, { once: true }));
   const c = $('cam'), g = c.getContext('2d');
-  const draw = () => { const vw = v.videoWidth, vh = v.videoHeight; if (vw && vh) { const k = Math.max(1080 / vw, 1920 / vh), w = vw * k, h = vh * k; g.drawImage(v, (1080 - w) / 2, (1920 - h) / 2, w, h); $('res').textContent = 'камера ' + vw + '×' + vh + ' → видео 1080×1920'; } requestAnimationFrame(draw); };
+  const draw = () => { const vw = v.videoWidth, vh = v.videoHeight; if (vw && vh) { const k = Math.max(720 / vw, 1280 / vh), w = vw * k, h = vh * k; g.drawImage(v, (720 - w) / 2, (1280 - h) / 2, w, h); $('res').textContent = 'камера ' + vw + '×' + vh + ' → видео 720×1280'; } requestAnimationFrame(draw); };
   draw();
   recStream = c.captureStream(30); stream.getAudioTracks().forEach(t => recStream.addTrack(t));
   return recStream;
@@ -411,7 +412,7 @@ async function run(record) {
   if (record) {
     chunks = []; const types = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
     const mt = types.find(x => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || '';
-    const r = rec = new MediaRecorder(recStream, mt ? { mimeType: mt, videoBitsPerSecond: 8e6 } : {});
+    const r = rec = new MediaRecorder(recStream, mt ? { mimeType: mt, videoBitsPerSecond: 6e6 } : {});
     const part = $('part').value, mine = chunks;
     r.ondataavailable = e => e.data && e.data.size && mine.push(e.data);
     r.onstop = () => { // r — свой рекордер этого дубля (глобальный rec к этому моменту уже обнулён)
