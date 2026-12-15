@@ -11,3 +11,7 @@
 - Хуктар: https://openschool.work/rec/?s=zakkh
 - 8 қадам: https://openschool.work/rec/?s=zakk8
 - Соңы: https://openschool.work/rec/?s=zakkcta
+
+## Хуки FOMO (15.12)
+- Русский: https://openschool.work/rec/?s=zakf
+- Қазақша: https://openschool.work/rec/?s=zakkf
