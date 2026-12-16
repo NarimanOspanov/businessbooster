@@ -6783,7 +6783,7 @@ async function narimanSendBtn(send, g, text, payload, title) {
 }
 async function narimanSendGive(send, g, prefix) {
   const url = g.tpl ? (String(g.give).match(/https?:\/\/\S+/) || [])[0] : null;
-  if (url) try { return await send((prefix + g.give.replace(url, "").replace(/\n{3,}/g, "\n\n") + NARIMAN_TAIL).trim(), { buttons: [{ title: g.open || "Открыть", url }] }); } catch (err) { console.log("[insta-hook] nariman шаблон-ссылка: " + err.message); }
+  if (url) try { return await send((prefix + g.give.replace(url, "").replace(/\n{3,}/g, "\n\n") + NARIMAN_TAIL).trim(), { buttons: [{ title: g.open || "Открыть", url }, ...NARIMAN_TG] }); } catch (err) { console.log("[insta-hook] nariman шаблон-ссылка: " + err.message); }
   return send(prefix + narimanGiveText(g) + NARIMAN_TAIL);
 }
 async function narimanGive(acct, igsid, cid, g, why) {
