@@ -6764,6 +6764,16 @@ async function narimanFollows(acct, igsid) {
 function narimanGiveText(g) { return g.give; } // язык выбирают на самой странице (Рус | Қаз), по умолчанию русский
 // 16.12.2026: к каждому гиду — пригласительные ссылки в закрытые ТГ-каналы (ссылки «инста рилс хвост» — считаем переходы)
 const NARIMAN_CHANNELS = "\n\nВакансии на 100% удалёнку и релокация — в моих закрытых Телеграм-каналах:\n🇰🇿 Казахстан на удалёнке — вакансии в Казахстане: https://t.me/+7TBNkYdyOo43YjYy\n🌍 Digital Nomads — вакансии по всему миру: https://t.me/+2yC-l3_jb7NhZGJi";
+// 17.12.2026: ТГ-каналы — уже в первом сообщении. До гида доходят ~30–40% (остальные не жмут кнопку или не подписываются),
+// а цель лид-магнита — подписка и на Instagram, и на каналы. Кнопки внутри сообщения: гид + два канала (до 3 кнопок, подпись ≤ 20 знаков).
+const NARIMAN_TG = [{ title: "🇰🇿 Удалёнка в KZ", url: "https://t.me/+7TBNkYdyOo43YjYy" }, { title: "🌍 Digital Nomads", url: "https://t.me/+2yC-l3_jb7NhZGJi" }];
+async function narimanSendOffer(send, g, cid) {
+  const head = (g.short || g.offer) + "\nЖми «" + g.button + "» — пришлю.";
+  const tg = "\n\nА пока загляни в мои закрытые Телеграм-каналы: там вакансии на 100% удалёнку и релокацию, вход бесплатный 🙌";
+  try { return await send(head + tg + "\n\nНет кнопок? Ответь «гид».", { buttons: [{ title: g.button, payload: g.key + ":" + cid }, ...NARIMAN_TG] }); }
+  catch (err) { console.log("[insta-hook] nariman первое сообщение шаблоном: " + err.message); }
+  return send(head + "\n\nНет кнопки? Ответь «гид»." + tg.replace("каналы:", "каналы —") + "\n🇰🇿 Казахстан на удалёнке: " + NARIMAN_TG[0].url + "\n🌍 Digital Nomads: " + NARIMAN_TG[1].url, g.key + ":" + cid, g.button);
+}
 const NARIMAN_TAIL = NARIMAN_CHANNELS + "\n\nСпасибо за подписку 🙌 Впереди много полезного: новые гиды, подборки и разборы. Оставайся с нами — будет интересно!";
 // 14.12.2026: у гидов с tpl: true кнопки внутри сообщения (button template, как у ManyChat), пока тест на одном гиде.
 // Если Instagram шаблон не принял — то же сообщение по-старому (быстрый ответ / ссылка текстом).
@@ -6804,7 +6814,7 @@ async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, 
       return;
     }
     // 10.12.2026: коротко — кнопка видна сразу, без прокрутки (58% не нажимали).
-    await narimanSendBtn((t, b, bt) => INSTA.privateReply(acct.ig_user_id, acct.token, cid, t, b, bt), g, (g.short || g.offer) + "\nЖми кнопку — пришлю.\n\nНет кнопки? Ответь «гид».", g.key + ":" + cid, g.button);
+    await narimanSendOffer((t, b, bt) => INSTA.privateReply(acct.ig_user_id, acct.token, cid, t, b, bt), g, cid);
     await INSTA.replyComment(cid, acct.token, "Отправил тебе в директ 📩 Нет в сообщениях? Открой директ → «Запросы» (вверху справа)").catch(() => {});
     await db.instaCommentEventSet(cid, "replied", g.name).catch(() => {});
     if (fromId) await db.instaCommentEventIgsid(cid, String(fromId)).catch(() => {});
