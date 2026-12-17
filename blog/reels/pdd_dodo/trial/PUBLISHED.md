@@ -28,3 +28,20 @@ ruA 363 просм. / 4 отправки / 9,6 с; ruD 197 / 5 / 5,3 с; kkA 198
 |---|---|---|---|
 | ru3 | та же запись dodo5: таможня (хук) → торг → купоны → CTA, 30 с, пункты 1–3 | 15.12 ~12:50 | https://www.instagram.com/reel/Dg9h8suS0QP/ |
 | ruR | все 5 в новом порядке, хук — таможня, 48 с | план 16.12 | собран `python build2.py ruR` |
+
+## 17.12 — перекомбинация хитов ruA (78K) и ruT (25K) + уникализация (uniq.py), все в один день (решение пользователя)
+| id | что | время (UTC) | ссылка |
+|---|---|---|---|
+| ruA2_u1 | хук ruA, лайфхаки в порядке торг → ZZZ → RedNote → оплата → таможня, без «первое…», uniq | 06:46 | https://www.instagram.com/reel/DhCkQWJO-Te/ |
+| ruT2_u1 | хук ruT «Проблема не в цене», тело из дубля dodots, uniq | 07:08 | https://www.instagram.com/reel/DhCmwfCTpDQ/ |
+| ruA2f_u1 | ruA2 ×1.1 + uniq | 07:19 | https://www.instagram.com/reel/DhCoCV8KBbK/ |
+| ruA3_u1 | хук ruA, 3 лайфхака (торг, ZZZ, RedNote) + CTA, uniq | 07:24 | https://www.instagram.com/reel/DhConReoFmb/ |
+
+## 17.12 — новый вид: визуализация на весь экран + лицо окном справа внизу (build_full.py, top_full.html), uniq
+Хук — лицом во весь экран (как ruA), дальше сцены 1080×1920, субтитры слева от окна. Подпись — как у ruA.
+| id | тело | вид | время (UTC) | ссылка |
+|---|---|---|---|---|
+| F1_u1 | 3 лайфхака (как ruA3), 37 с | светлая, окно скруглённое | 11:53 | https://www.instagram.com/reel/DhDHXrZBHkd/ |
+| F2_u1 | 5 лайфхаков, исходный порядок (как ruA), 55 с | светлая, окно круглое | 11:55 | https://www.instagram.com/reel/DhDHitjBWje/ |
+| F3_u1 | 3 лайфхака (как ruA3), 37 с | тёмная, круг, полоска прогресса | 11:56 | https://www.instagram.com/reel/DhDHw4ZBipt/ |
+| F4_u1 | 5 лайфхаков, порядок ruA2, 51 с | тёмная, скруглённое, полоска прогресса | 11:57 | https://www.instagram.com/reel/DhDH3aNB2e-/ |

@@ -27,15 +27,24 @@ V = {
     'kkA': dict(lang='kk', hook=[('dodokk', 0, 7, set())], body=KK_BODY, title='Pinduoduo-ның\\N3 лайфхагы'),
     'kkB': dict(lang='kk', hook=[('dodokh', 8, 14, set())], body=KK_BODY, title='Pinduoduo-дан\\Nтапсырыс берсең'),
     'kkC': dict(lang='kk', hook=[('dodokh', 15, 18, {16})], body=KK_BODY, title='Pinduoduo-да\\Nсаудаласуға болады'),
+    # 17.12: ruA залетел (78K) — тот же хук и заголовок, лайфхаки в другом порядке без «первое/второе», дальше уникализация uniq.py
+    'ruA2': dict(lang='ru', scenes='reo2', hook=[('dodo5', 0, 9, set())], body=[('dodo5', 27, 50, {39, 40, 41}), ('dodo5', 11, 25, {21}), ('dodo5', 52, 73, set()), ('dodo5', 75, 96, set()), ('dodo5', 98, 110, set()), ('dodo5', 111, 136, set())], title='5 лайфхаков Pinduoduo\\Nдля Казахстана'),
+    # 17.12: ruT залетел (25K) — тот же хук «Проблема не в цене», тело из другого дубля (dodots), дальше уникализация
+    'ruT2': dict(lang='ru', top='top_torg.html', scenes='torg', hook=[('dodot', 0, 12, set())], body=[('dodots', 8, 49, set())], title='Проблема не в цене\\Nна Pinduoduo'),
+    # 17.12: короткая — тот же хук, 3 лайфхака (торг, ZZZ, RedNote) + CTA
+    'ruA3': dict(lang='ru', scenes='reo4', hook=[('dodo5', 0, 9, set())], body=[('dodo5', 27, 50, {39, 40, 41}), ('dodo5', 11, 25, {21}), ('dodo5', 52, 73, set()), ('dodo5', 111, 136, set())], title='Лайфхаки Pinduoduo\\Nдля Казахстана'),
 }
 SCENES = {'ru': [('Z', r'^(первое|во-первых)'), ('T', r'^(второе|во-вторых)'), ('R', r'^(третье|в-третьих)'), ('B', r'^четв'), ('C', r'^пятое'), ('H', r'^(ещё|остальные)')],
           'torg': [('P', r'^продавцы'), ('K', r'^(внизу|это)$'), ('F', r'^(лучше|пишешь)'), ('O', r'^(оформляешь|главное)'), ('W', r'^только$'), ('H', r'^(все|готовые)$')],
           'reo': [('C', r'^дорогую'), ('T', r'^продавцу'), ('B', r'^если'), ('Z', r'^набери'), ('R', r'^перед'), ('H', r'^ещё')],
+          'reo2': [('T', r'^продавцу'), ('Z', r'^набери'), ('R', r'^перед'), ('B', r'^если'), ('C', r'^1$'), ('H', r'^ещё')],
+          'reo4': [('T', r'^продавцу'), ('Z', r'^набери'), ('R', r'^перед'), ('H', r'^ещё')],
           'reo3': [('C', r'^дорогую'), ('T', r'^продавцу'), ('Z', r'^набери'), ('H', r'^ещё')],
           'kk': [('Z', r'^бірінші'), ('T', r'^екінші'), ('R', r'^үшінші'), ('H', r'^комментарийге')]}
 FIX = [(r'PinDodo', 'Pinduoduo'), (r'«3Z»', 'үш Z'), (r'^Z\.$', 'Z.'), (r'«Z»', 'Z'), (r'еслиии', 'если'), (r'«[Дд]одо»|«Dodo»', '«ДОДО»'), (r'^личкаға$', 'директке'), (r'^личку\.$', 'директ.')]
 
-def build(vid):
+def prep(vid):
+    """Режет дубли в tmp/face_cut.mp4; возвращает (cfg, слова, начало тела S, длина D, сцены SC)."""
     cfg = V[vid]; clips = cfg['hook'] + cfg['body']
     files = sorted({c[0] for c in clips}); inp = {f: k for k, f in enumerate(files)}
     spans = []                                  # (файл, st, en, [(текст, start, end)])
@@ -74,8 +83,9 @@ def build(vid):
         if hit: st.append((key, hit[0] - S))
     st[0] = (st[0][0], 0.0)
     SC = {k: [round(t, 3), round((st[j + 1][1] if j + 1 < len(st) else D - S) - t, 3)] for j, (k, t) in enumerate(st)}
-    json.dump({'SC': SC, 'TOTAL': round(D - S, 3), 'LANG': cfg['lang']}, open('sc.json', 'w'))
-    subprocess.run(['node', 'render.js'], check=True, env={**os.environ, 'TOP': cfg.get('top', 'top.html')})
+    return cfg, ws, S, D, SC
+
+def sub_chunks(ws):
     def fix(t):
         for a, b in FIX: t = re.sub(a, b, t)
         return t
@@ -85,8 +95,16 @@ def build(vid):
         c.append(w); t = ' '.join(y[2] for y in c)
         if len(c) >= 3 or len(t) > 16 or w[2][-1:] in '.,:—!?»': chunks.append(c); c = []
     if c: chunks.append(c)
-    def ts(t):
-        t = max(0, t); return f'{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}'
+    return chunks
+
+def ts(t):
+    t = max(0, t); return f'{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}'
+
+def build(vid):
+    cfg, ws, S, D, SC = prep(vid)
+    json.dump({'SC': SC, 'TOTAL': round(D - S, 3), 'LANG': cfg['lang']}, open('sc.json', 'w'))
+    subprocess.run(['node', 'render.js'], check=True, env={**os.environ, 'TOP': cfg.get('top', 'top.html')})
+    chunks = sub_chunks(ws)
     ev = []
     for k, c in enumerate(chunks):
         a = c[0][0]; b = min(chunks[k + 1][0][0] if k + 1 < len(chunks) else c[-1][1] + .4, c[-1][1] + .6)
@@ -119,4 +137,5 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
        '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-map_metadata', '-1', '-movflags', '+faststart', out)
     print(vid, 'ok', round(D, 1), 's, hook', round(S, 2), SC, flush=True)
 
-for v in (sys.argv[1:] or list(V)): build(v)
+if __name__ == '__main__':
+    for v in (sys.argv[1:] or list(V)): build(v)
