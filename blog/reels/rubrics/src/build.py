@@ -46,31 +46,34 @@ def build(vid):
     spans = []
     for part, spec in (('hook', cfg['hook']), ('body', cfg['body'])):
         n, idx = pick(spec); W = words(n); cur = []
+        M = set(); [M.update(find_seq(n, ph)) for ph in spec.get('mute', [])]   # видео оставить, звук и субтитры убрать
         def flush():
             if not cur: return
             i0, i1 = cur[0], cur[-1]
             st = max(W[i0]['start'] - 0.08, W[i0 - 1]['end'] if i0 > 0 else 0)
             en = min(W[i1]['end'] + 0.14, W[i1 + 1]['start'] if i1 + 1 < len(W) else W[i1]['end'] + 0.3)
-            spans.append((n, st, en, [(W[i]['text'], W[i]['start'], W[i]['end']) for i in cur], part == 'hook'))
+            spans.append((n, st, en, [(W[i]['text'], W[i]['start'], W[i]['end']) for i in cur], part == 'hook', cur[0] in M))
         prev = None
         for i in idx:
-            if cur and (W[i]['start'] - W[cur[-1]]['end'] > 0.45 or i != prev + 1): flush(); cur = []
+            if cur and (W[i]['start'] - W[cur[-1]]['end'] > 0.45 or i != prev + 1 or (i in M) != (cur[0] in M)): flush(); cur = []
             cur.append(i); prev = i
         flush()
-    ws, t0, S = [], 0.0, None
-    for n, st, en, wl, is_hook in spans:
+    ws, t0, S, MUTED = [], 0.0, None, set()
+    for n, st, en, wl, is_hook, mu in spans:
         if not is_hook and S is None: S = t0
-        for tx, a, b in wl: ws.append((a - st + t0, b - st + t0, tx))
+        for tx, a, b in wl:
+            if mu: MUTED.add(len(ws))
+            ws.append((a - st + t0, b - st + t0, tx))
         t0 += en - st
     D = t0
     # голова: склейка всех кусков, в face/alt — наезд через фразу
     fc, args = '', []
-    for k, (n, st, en, _, is_hook) in enumerate(spans):
+    for k, (n, st, en, _, is_hook, mu) in enumerate(spans):
         args += ['-ss', f'{st:.3f}', '-to', f'{en:.3f}', '-i', f'{RAW}/{n}.mp4']
         z = (1.14, 1.0)[k % 2] if (is_hook or lay in ('face', 'alt')) else 1.0
         crop = f'crop=iw/{z}:ih/{z}:(iw-iw/{z})/2:(ih-ih/{z})*0.3,' if z != 1.0 else ''
         fc += (f"[{k}:v]setpts=PTS-STARTPTS,{crop}scale=1080:1920,setsar=1,fps=30[v{k}];"
-               f"[{k}:a]asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=mono,afade=t=in:d=0.02,afade=t=out:st={en-st-0.03:.3f}:d=0.03[a{k}];")
+               f"[{k}:a]asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=mono,afade=t=in:d=0.02,afade=t=out:st={en-st-0.03:.3f}:d=0.03{',volume=0' if mu else ''}[a{k}];")
     fc += ''.join(f'[v{k}][a{k}]' for k in range(len(spans))) + f'concat=n={len(spans)}:v=1:a=1[v][a]'
     ff(*args, '-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-c:a', 'aac', '-b:a', '192k', T + '/face.mp4')
     # сцены сайта по словам тела
@@ -95,7 +98,8 @@ def build(vid):
         for a, b in FIX: t = re.sub(a, b, t)
         return t
     ws2 = []
-    for a, b, t in ws:
+    for q, (a, b, t) in enumerate(ws):
+        if q in MUTED: continue
         if t.strip() in ('—', '-') and ws2: ws2[-1] = (ws2[-1][0], ws2[-1][1], ws2[-1][2] + ' —')
         else: ws2.append((a, b, fix(t)))
     chunks, c = [], []
