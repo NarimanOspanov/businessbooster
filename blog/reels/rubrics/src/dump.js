@@ -8,5 +8,5 @@ const CH = process.env.USERPROFILE + '/.cache/puppeteer/chrome/win64-134.0.6998.
     try { await p.goto(u, { waitUntil: 'networkidle2', timeout: 60000 }); } catch (e) {}
     await new Promise((r) => setTimeout(r, 2500));
     const t = await p.evaluate(() => document.body.innerText.replace(/\n\s*\n+/g, '\n'));
-    console.log('=====', u, '\n' + t.slice(0, 2200)); }));
+    console.log('=====', u, '\n' + t.slice(0, +(process.env.N || 2200))); }));
   await b.close(); })();

@@ -29,13 +29,16 @@ const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x < .5 ? 2 * x * x : 1 - Math.pow
   for (const u of urls) {
     const p = await b.newPage(); await p.setViewport({ width: W, height: H, deviceScaleFactor: DSF, isMobile: true, hasTouch: true });
     await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1');
+    // Cookie-баннеры, которые подгружаются после очистки (OneTrust у Всемирного банка и т.п.), — не грузим их скрипты.
+    await p.setRequestInterception(true);
+    p.on('request', (r) => (/onetrust|cookielaw|cookiebot|trustarc|consensu|usercentrics|didomi|quantcast/i.test(r.url()) ? r.abort() : r.continue()));
     console.log('open', u); await p.goto(u, { waitUntil: 'networkidle2', timeout: 90000 }).catch(() => p.goto(u, { waitUntil: 'domcontentloaded', timeout: 90000 }));
     await new Promise((r) => setTimeout(r, 2500));
     const want = [...new Set(R.scenes.filter((s) => s.url === u).flatMap((s) => [...(s.marks || []), s.focus].filter(Boolean)))];
     const pos = await p.evaluate((want, CSS, BAR, CTA) => {
       // убрать баннеры куки, липкие шапки и всплывашки — они закрывают текст при пролистывании
-      for (const e of document.querySelectorAll('body *')) { const cs = getComputedStyle(e); if (cs.position === 'fixed' || cs.position === 'sticky') e.remove(); }
-      for (const e of document.querySelectorAll('[id*="cookie" i],[class*="cookie" i],[class*="consent" i],[id*="consent" i]')) e.remove();
+      for (const e of document.querySelectorAll('body *')) { const cs = getComputedStyle(e); if ((cs.position === 'fixed' || cs.position === 'sticky') && e.innerText.length < 400) e.remove(); }
+      for (const e of document.querySelectorAll('[id*="cookie" i],[class*="cookie" i],[class*="consent" i],[id*="consent" i]')) if (e.innerText.length < 400) e.remove(); for (const e of document.querySelectorAll('#onetrust-consent-sdk,#onetrust-banner-sdk,.onetrust-pc-dark-filter')) e.remove();
       const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
       const cam = document.createElement('div'); cam.id = 'cam'; while (document.body.firstChild) cam.appendChild(document.body.firstChild); document.body.appendChild(cam);
       cam.style.paddingTop = BAR + 'px'; document.body.style.margin = '0';

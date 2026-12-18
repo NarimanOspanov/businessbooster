@@ -118,3 +118,22 @@ V.update({
                            (r'^заявки$', S(BLUE, 'Registration for the October 2027 session', '📅 заявки 15 февраля – 12 марта', z=1.15)),
                            END(BLUE)]),
 })
+
+# 19.12: вторые варианты — нулевые трайлы 18.12 (лимит) + вторая версия «без опыта». Всё в pip (стабильнее всего), ×1.2, другие хуки.
+WB = 'https://www.worldbank.org/ext/en/careers/talent-programs/wbg-pioneers'
+B = lambda base, hook, title, **k: {**V[base], 'lay': 'pip', 'speed': 1.2, 'hook': hook, 'title': title, **k}
+V.update({
+    'sk_B': B('sk_A', dict(take='skh_1', **{'from': 'Air Astana,', 'to': 'без опыта.'}), 'Air Astana, Kcell, Danone\\Nберут стажёров без опыта'),
+    'nu1_B': B('nu1_A', dict(take='nu1h_1', **{'from': 'Родители говорили,', 'to': 'смотри.'}), 'Родители говорили:\\Nигры — это не работа'),
+    'st3_B': B('st3_A', dict(take='st3h_6', **{'from': '«Лето в', 'to': 'отдельный набор.'}), 'Лето в CERN —\\Nи для Казахстана есть набор'),
+    'st5_B': B('st5_A', dict(take='st5h_10', **{'from': 'Удалённая стажировка', 'to': 'не нужно.'}), 'Стажировка в США —\\Nудалённо из Казахстана'),
+    'st7_B': B('st7_A', dict(take='st7h_1', **{'from': 'Kubernetes,', 'to': 'платят.'}), 'Kubernetes и Linux:\\Nстажёрам ещё и платят'),
+    'st8_B': B('st8_A', dict(take='st8h_3', **{'from': 'Летняя стажировка', 'to': 'реально.'}), 'Платят в биткоинах —\\Nэто реально'),
+    'st6_B': {**B('st2_A', dict(take='st6h_12', **{'from': 'Стажировка во Всемирном банке звучит', 'to': 'каждый.'}), 'Всемирный банк:\\Nподать может каждый'),
+              'body': dict(take='st6_13'), 'cta': cta(6, 'пришлю ссылку с подробным описанием'),
+              'scenes': [(r'^всемирный$', S(WB, 'premier internship program', '🌍 WBG Pioneers — стажировка Всемирного банка')),
+                         (r'^каждый$', S(WB, 'undergraduate and postgraduate students', '🎓 бакалавриат и магистратура, оплачиваемая')),
+                         (r'^нужны$', S(WB, 'Communications, Human Resources, Information Technology', '📊 не только экономисты: данные, IT')),
+                         (r'^набор$', S(WB, 'Why Apply?', '📅 набор: середина января – середина февраля')),
+                         END(WB)]},
+})
