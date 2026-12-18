@@ -6658,7 +6658,61 @@ async function instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verifie
 // Какой гид — по подписи ролика (caption) или по кодовому слову; первым проверяется более узкий.
 // 30.11.2026: «+» под роликом про Claude → 10 промптов анимации. 07.12.2026: «СЕРТ» под роликом про сертификаты → /ai-certs/; «КЛОД» под роликом «Claude с нуля» → /claude-start/.
 const NARIMAN_PROMPTS = "https://openschool.work/claude/";
+// 18.12.2026: рубрики-серии на @nariman_ovv. В подписи ролика метка «Стажировки №N» / «Необычная удалёнка №N»,
+// в ролике CTA «Напиши N» — под роликом гид определяется по метке, в директе — по цифре. Стажировки 1–99, вакансии 101+.
+// Тексты и источники: blog/reels/internships/EP1.md, blog/reels/vacancies/EP1.md. Новый ролик = новая строка здесь.
+const NARIMAN_INTERNSHIPS = [
+  [1, "UNFPA", "базу стажёров фонда ООН (UNFPA)", "https://www.unfpa.org/jobs/global-internship-roster-2026", "Подать нужно до 31 декабря, 23:59 по Нью-Йорку (утро 1 января по Астане). Одна заявка — и тебя видят офисы фонда по всему миру. Подготовь резюме на английском и справку об учёбе."],
+  [2, "MLH Fellowship", "MLH Fellowship", "https://fellowship.mlh.io/", "Весенний поток: 25 января – 16 апреля, удалённо, от 20 часов в неделю. Заявки до 4 января. В анкете нужен пример кода (ссылка на GitHub) — проверь, что набор открыт для Казахстана."],
+  [3, "CERN", "летнюю программу CERN", "https://careers.cern/summer", "Для Казахстана — трек для стран, которые не входят в CERN (Non-Member State). В прошлом году заявки принимали до 26 января. Нужны резюме, мотивационное письмо и рекомендации преподавателей — попроси их заранее."],
+  [4, "Outreachy", "стажировку Outreachy", "https://www.outreachy.org/", "Первые заявки на летний поток открываются в начале февраля и принимаются всего неделю. Кто может подать: https://www.outreachy.org/apply/eligibility/ — подпишись на рассылку на сайте, чтобы не пропустить."],
+  [5, "MPI", "стажировку Migration Policy Institute", "https://www.migrationpolicy.org/about/work-with-us/internships", "Летний поток: май–август, удалённо, подача до 15 февраля. Важно: заявки, написанные нейросетью, у них отклоняют — мотивационное письмо пиши сам."],
+  [6, "Всемирный банк", "стажировки Всемирного банка", "https://www.worldbank.org/ext/en/careers/talent-programs/wbg-pioneers", "Набор ожидается с середины января до середины февраля. Подготовь заранее резюме и мотивационное письмо на английском, справку об учёбе. Вакансии есть не только для экономистов."],
+  [7, "LFX", "менторство Linux Foundation (LFX)", "https://mentorship.lfx.linuxfoundation.org/", "Проекты весеннего срока (март–май) появятся 7 января, заявки принимают несколько недель. Выбери 1–3 проекта и сделай задания из их описания."],
+  [8, "Summer of Bitcoin", "Summer of Bitcoin", "https://www.summerofbitcoin.org/", "Заявки обычно открываются в январе–феврале. Стипендия в биткоинах, сумма зависит от страны."],
+  [9, "GSoC", "Google Summer of Code", "https://summerofcode.withgoogle.com/", "Заявки участников — 15–30 марта 2027, список организаций объявят в феврале. Уже сейчас выбери проект и начни в нём участвовать: так шансы сильно выше."],
+  [10, "Blue Book", "стажировку в Еврокомиссии (Blue Book)", "https://traineeships.ec.europa.eu/", "На поток с октября 2027 заявки ожидаются с 15 февраля по 12 марта — проверь даты на сайте. Возраст не важен, для граждан не из ЕС есть квоты."],
+];
+const NARIMAN_ODD_JOBS = [
+  [101, "World of Warcraft", "вакансию «Играть в World of Warcraft за деньги»", "140318715"],
+  [102, "Claude Code", "вакансию «Руководитель продукта без программистов»", "140301844"],
+  [103, "вышивка", "вакансию «Дизайнер машинной вышивки»", "140456423"],
+  [104, "Steam", "вакансию «Игры для Steam с нейросетями»", "140623151"],
+  [105, "памятники", "вакансию «Мемориальный дизайнер»", "140351085"],
+];
+const narimanNum = (n) => ({ test: (t) => new RegExp("^\\W*" + n + "\\W*$").test(String(t)) });
+const narimanKey = (p, i) => "N" + p + String.fromCharCode(65 + i); // кнопки: payload ^N[A-Z]{2}:
+// Перед выдачей вакансии — открыта ли она ещё на hh (токен приложения anyhires, кэш на час).
+const NARIMAN_HH = { tok: null, at: 0 };
+async function narimanHhOpen(id) {
+  try {
+    if (!NARIMAN_HH.tok || Date.now() - NARIMAN_HH.at > 3600e3) {
+      const t = await (await fetch("https://web-hr-prod-feeyhze3bvazf8hw.northeurope-01.azurewebsites.net/api/hh/application-token")).json();
+      NARIMAN_HH.tok = t.token || t.access_token || t.accessToken || (t.data || {}).token || null; NARIMAN_HH.at = Date.now();
+    }
+    const r = await fetch("https://api.hh.ru/vacancies/" + id, { headers: { "User-Agent": "anyhires/1.0 (vacancy-reader)", ...(NARIMAN_HH.tok ? { Authorization: "Bearer " + NARIMAN_HH.tok } : {}) } });
+    if (r.status === 404) return false;
+    if (!r.ok) return true; // hh недоступен — не прячем ссылку
+    const v = await r.json();
+    return !v.archived && (!v.type || v.type.id === "open");
+  } catch { return true; }
+}
+const NARIMAN_RUBRIC = [
+  ...NARIMAN_INTERNSHIPS.map(([n, short, what, url, how], i) => ({
+    key: narimanKey("I", i), what, what1: "Ссылка", short: "Ссылка на " + what + " готова 👇", caption: new RegExp("стажировки\\s*№\\s*" + n + "(?!\\d)", "i"), word: narimanNum(n),
+    name: "стажировка №" + n + " (" + short + ")", button: "Получить ссылку", tpl: true, open: "Открыть",
+    give: "Держи ссылку на " + what + ":\n" + url + "\n\n" + how,
+  })),
+  ...NARIMAN_ODD_JOBS.map(([n, short, what, hh], i) => ({
+    key: narimanKey("V", i), what, what1: "Ссылка", short: "Ссылка на " + what + " готова 👇", caption: new RegExp("необычная\\s+удал[её]нка\\s*№\\s*" + n + "(?!\\d)", "i"), word: narimanNum(n),
+    name: "вакансия №" + n + " (" + short + ")", button: "Получить ссылку", tpl: true, open: "Открыть вакансию",
+    give: "Держи ссылку на " + what + ":\nhttps://hh.ru/vacancy/" + hh + "\n\nОткликайся сразу — необычные вакансии закрываются быстро.",
+    closed: "Эту вакансию уже закрыли 🙁 Но такие необычные вакансии на удалёнку я публикую каждый день — свежие в Телеграм-каналах ниже 👇",
+    check: () => narimanHhOpen(hh),
+  })),
+];
 const NARIMAN_GUIDES = [
+  ...NARIMAN_RUBRIC, // первыми: в подписях есть «стажировк» (NOU) и «удалёнк» (NRM)
   { key: "NCR", what: "гид «Бесплатные сертификаты по ИИ»", short: "Гид «Бесплатные сертификаты по ИИ» готов 👇", caption: /сертифик/i, word: /серт|sert/i, name: "гид по сертификатам", button: "Получить гид",
     offer: "Привет! Гид «Бесплатные сертификаты по ИИ» готов: 4 главных от Anthropic, OpenAI, Google и IBM + ещё 16, всё пошагово со ссылками. Нажми кнопку ниже — пришлю 👇",
     give: "Держи гид:\nhttps://openschool.work/ai-certs/\n\nСамый быстрый старт — кнопка «Скопировать сообщение для ИИ» вверху страницы: вставь его в ChatGPT или Claude, и он проведёт по шагам." },
@@ -6754,7 +6808,7 @@ async function instaNarimanTap(acct, igsid, cid, key) {
   }
   return narimanGive(acct, igsid, cid, g, "");
 }
-const narimanWhat1 = (g) => (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид");
+const narimanWhat1 = (g) => g.what1 || (g.key === "NPR" ? "Промпты" : g.key === "NST" ? "Подборка" : g.key === "NRM" ? "База" : "Гид");
 async function narimanFollows(acct, igsid) {
   try { return (await INSTA.userFollows(igsid, acct.token)).follows; }
   catch (err) { console.log("[insta-hook] nariman подписка " + igsid + ": " + err.message); return false; }
@@ -6782,6 +6836,7 @@ async function narimanSendBtn(send, g, text, payload, title) {
   return send(text, payload, title);
 }
 async function narimanSendGive(send, g, prefix) {
+  if (g.check && !(await g.check())) return send((prefix + g.closed + NARIMAN_CHANNELS).trim()); // 18.12.2026: вакансию закрыли — только каналы
   const url = g.tpl ? (String(g.give).match(/https?:\/\/\S+/) || [])[0] : null;
   if (url) try { return await send((prefix + g.give.replace(url, "").replace(/\n{3,}/g, "\n\n") + NARIMAN_TAIL).trim(), { buttons: [{ title: g.open || "Открыть", url }, ...NARIMAN_TG] }); } catch (err) { console.log("[insta-hook] nariman шаблон-ссылка: " + err.message); }
   return send(prefix + narimanGiveText(g) + NARIMAN_TAIL);
