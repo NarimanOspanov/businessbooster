@@ -36,6 +36,8 @@ body.recording .panel{display:none}#live{position:fixed;left:0;right:0;bottom:0;
 <div class="top"><div id="clock">0,0 с</div><div id="res"></div><div id="script"></div></div>
 <div id="big"></div>
 <div class="panel">
+  <div class="row"><select id="scr" title="Сценарий"></select><button id="next">Следующий →</button></div>
+  <div id="qst" style="color:#ffd43b;font-size:14px;min-height:1.2em"></div>
   <div class="row"><select id="part">
     <option value="hook">1. Хук (0–2,6 с) — в комнате</option>
     <option value="main">2. Объяснение (2,6–45,5 с) — ровный фон</option>
@@ -512,30 +514,26 @@ const SCRIPTS = {
     'Напиши в комментариях «ВАКАНСИИ» — пришлю ссылку.',
   ] },
 };
-const CUR = SCRIPTS[new URLSearchParams(location.search).get('s')] || null;
-if (CUR) {
-  let t = 0; L = CUR.lines.map((x) => { const d = Math.round((x.split(/\s+/).length / 2.5 + 0.5) * 10) / 10; const r = [t, Math.round((t + d) * 10) / 10, x]; t = r[1]; return r; });
-  document.documentElement.lang = CUR.lang; document.title = 'Суфлёр — ' + CUR.title;
-}
-const END = L[L.length - 1][1], HOOK = L[0][1];
+// 18.12.2026: сценарий переключается без перезагрузки страницы — дубли догружаются в фоне, ждать отправки не нужно
+let CUR = null, END = 0, HOOK = 0, W = [], SPK = '';
+const L0 = L;
 const $ = id => document.getElementById(id);
 const fmt = s => s.toFixed(1).replace('.', ',');
 // скорость суфлёра (15.12.2026): 0,8× — фразы идут медленнее; запоминается отдельно для каждого скрипта
-const SPK = 'rec-speed:' + (new URLSearchParams(location.search).get('s') || ''), speedOf = () => +(document.getElementById('speed') || {}).value || 1;
-addEventListener('DOMContentLoaded', () => { const el = document.getElementById('speed'); if (!el) return; try { el.value = localStorage.getItem(SPK) || '1'; } catch (e) { /* */ } el.onchange = () => { try { localStorage.setItem(SPK, el.value); } catch (e) { /* */ } }; });
+const speedOf = () => +(document.getElementById('speed') || {}).value || 1;
+addEventListener('DOMContentLoaded', () => { const el = document.getElementById('speed'); if (!el) return; el.onchange = () => { try { localStorage.setItem(SPK, el.value); } catch (e) { /* */ } }; });
 const TAIL = 2.5; // запас записи после последней фразы, с
 let lastRec = true, gen = 0, stream = null, rec = null, chunks = [], raf = 0, running = false, view = null;
 const takes = [];
 
 // разметка текста: каждое слово со своим окном времени (пропорционально длине)
-const W = L.map(([a, b, txt]) => { const ws = txt.split(/\s+/).filter(Boolean), sp = 0.88 * (b - a); const tot = ws.reduce((s, w) => s + w.length + 2, 0); let acc = 0; return ws.map(w => { const st = a + sp * acc / tot; acc += w.length + 2; return { w, st, en: a + sp * acc / tot }; }); });
+const mkW = () => L.map(([a, b, txt]) => { const ws = txt.split(/\s+/).filter(Boolean), sp = 0.88 * (b - a); const tot = ws.reduce((s, w) => s + w.length + 2, 0); let acc = 0; return ws.map(w => { const st = a + sp * acc / tot; acc += w.length + 2; return { w, st, en: a + sp * acc / tot }; }); });
 function build() {
   const [a, b] = range();
   $('script').innerHTML = L.map(([s, e], i) => s >= a && s < b ? `<p class="ln" data-i="${i}"><span class="t">${fmt(s)} с</span>${W[i].map((x, k) => `<span class="w" data-k="${k}">${x.w}</span>`).join(' ')}</p>` : '').join('');
   show(0);
 }
 function range() { const p = $('part').value; return p === 'hook' ? [0, HOOK] : p === 'main' ? [HOOK, END] : [0, END]; }
-if (CUR) $('part').innerHTML = `<option value="all">Всё подряд (0–${fmt(END)} с)</option><option value="hook">1. Хук (0–${fmt(HOOK)} с)</option><option value="main">2. Основная часть (${fmt(HOOK)}–${fmt(END)} с)</option>`;
 let lastI = -2;
 function show(t) {
   const [a, b] = range(), tt = a + t; $('clock').textContent = tt < b ? fmt(tt) + ' с' : 'запас ' + fmt(Math.max(0, b + TAIL - tt)) + ' с';
@@ -578,7 +576,7 @@ async function run(record) {
       try {
         const blob = new Blob(mine, { type: r.mimeType || mt || 'video/mp4' });
         if (!blob.size) { alert('Запись пустая — попробуй ещё раз (открой ссылку в Safari или Chrome, не внутри Instagram/Telegram).'); return; }
-        const x = { blob, part, n: takes.length + 1, url: URL.createObjectURL(blob) }; takes.push(x); paintTakes(); openView(x); upload(x); // сразу на сервер — кнопку «Отправить» легко забыть
+        const x = { blob, part, sc: CUR ? CUR.name : 'arman', n: takes.length + 1, url: URL.createObjectURL(blob) }; takes.push(x); paintTakes(); upload(x); // 18.12: в фоне, не открываем просмотр — сразу можно писать следующий
       } catch (e) { alert('Не получилось сохранить дубль: ' + e.message); }
     };
     r.onerror = e => alert('Ошибка записи: ' + ((e.error && e.error.message) || e.message || 'неизвестно'));
@@ -591,22 +589,38 @@ async function run(record) {
   tick();
 }
 const PN = { hook: 'хук', main: 'объяснение', all: 'всё' };
-function paintTakes() { $('takes').innerHTML = takes.map((x, i) => `<button data-i="${i}">▶ Дубль ${x.n} · ${PN[x.part]}${x.sent ? " ✓" : ""}</button>`).join(''); }
+function paintTakes() {
+  $('takes').innerHTML = takes.map((x, i) => `<button data-i="${i}">▶ ${x.sc} · ${x.n}${x.sent ? ' ✓' : x.fail ? ' ⚠' : x.busy ? ' ⏳' + (x.pct || 0) + '%' : ' ⏳'}</button>`).join('');
+  const left = takes.filter((x) => !x.sent).length, bad = takes.filter((x) => x.fail && !x.sent).length;
+  $('qst').textContent = !takes.length ? '' : bad ? '⚠ Не отправилось дублей: ' + bad + ' — повторю сам, когда будет связь (нажми на дубль → «Отправить»).' : left ? '⏳ Отправляются в фоне: ' + left + '. Можно писать дальше, страницу не закрывай.' : '✓ Все дубли отправлены (' + takes.length + ').';
+}
 $('takes').onclick = e => { const b = e.target.closest('button'); if (b) openView(takes[+b.dataset.i]); };
 function openView(x) { view = x; $('upst').textContent = x.sent ? 'Этот дубль уже отправлен ✓' : ''; $('vtitle').textContent = `Дубль ${x.n} · ${PN[x.part]} — проверь звук и картинку`; $('play').src = x.url; $('view').style.display = 'flex'; $('play').play().catch(() => {}); }
 // 14.12: сколько дублей ещё грузится — не даём случайно закрыть страницу или перейти на другой сценарий
 let pending = 0;
 window.addEventListener('beforeunload', e => { if (pending) { e.preventDefault(); e.returnValue = 'Дубль ещё отправляется'; } });
+const queue = []; let qbusy = false;
 function upload(x) {
-  if (x.sent) { $('upst').textContent = 'Этот дубль уже отправлен ✓'; return; }
-  if (x.busy) { $('upst').textContent = 'Уже отправляется, подожди…'; return; }
-  x.busy = true; pending++; const done = () => { x.busy = false; pending--; };
-  const xhr = new XMLHttpRequest(); xhr.open('POST', '/api/rec/upload?n=' + encodeURIComponent(fname(x)));
-  xhr.setRequestHeader('Content-Type', (x.blob.type || 'video/mp4').split(';')[0]);
-  xhr.upload.onprogress = e => { if (e.lengthComputable) $('upst').textContent = 'Отправляю… ' + Math.round(e.loaded / e.total * 100) + '% (' + (e.total / 1e6).toFixed(0) + ' МБ)'; };
-  xhr.onload = () => { done(); let j = {}; try { j = JSON.parse(xhr.responseText); } catch (e) {} if (xhr.status === 200 && j.ok) { x.sent = true; $('upst').textContent = 'Отправлено ✓ Можно писать следующий дубль.'; paintTakes(); } else $('upst').textContent = 'Не отправилось: ' + (j.error || xhr.status) + '. Попробуй ещё раз.'; };
-  xhr.onerror = () => { done(); if (view === x) $('upst').textContent = 'Нет связи — нажми «Отправить» ещё раз (лучше по Wi-Fi).'; };
-  $('upst').textContent = 'Отправляю…'; xhr.send(x.blob);
+  if (x.sent) { if (view === x) $('upst').textContent = 'Этот дубль уже отправлен ✓'; return; }
+  if (!queue.includes(x)) { x.fail = false; x.tries = 0; queue.push(x); pending++; }
+  paintTakes(); pump();
+}
+function pump() {
+  if (qbusy || !queue.length) return; qbusy = true; const x = queue[0]; x.busy = true;
+  const fin = (ok, err) => {
+    x.busy = false; qbusy = false;
+    if (ok) { x.sent = true; queue.shift(); pending--; }
+    else if (++x.tries < 4) { setTimeout(pump, 5000 * x.tries); paintTakes(); if (view === x) $('upst').textContent = 'Не отправилось (' + err + '), пробую ещё раз…'; return; }
+    else { x.fail = true; queue.shift(); pending--; }
+    if (view === x) $('upst').textContent = ok ? 'Отправлено ✓' : 'Не отправилось: ' + err + '. Нажми «Отправить» ещё раз.';
+    paintTakes(); pump();
+  };
+  const xhr = new XMLHttpRequest();
+  try { xhr.open('POST', '/api/rec/upload?n=' + encodeURIComponent(fname(x))); xhr.setRequestHeader('Content-Type', (x.blob.type || 'video/mp4').split(';')[0]); } catch (e) { return fin(false, e.message); }
+  xhr.upload.onprogress = e => { if (e.lengthComputable) { x.pct = Math.round(e.loaded / e.total * 100); if (view === x) $('upst').textContent = 'Отправляю… ' + x.pct + '% (' + (e.total / 1e6).toFixed(0) + ' МБ)'; if (!running) paintTakes(); } };
+  xhr.onload = () => { let j = {}; try { j = JSON.parse(xhr.responseText); } catch (e) {} fin(xhr.status === 200 && j.ok, j.error || xhr.status); };
+  xhr.onerror = () => fin(false, 'нет связи');
+  try { xhr.send(x.blob); } catch (e) { fin(false, e.message); }
 }
 $('up').onclick = () => upload(view);
 // 14.12: записи экрана и любые видео из галереи — тем же путём в хранилище, по одному файлу
@@ -624,7 +638,7 @@ $('files').onchange = async (e) => {
   $('fst').textContent = (ok === fl.length ? '✓ ' : '') + 'Отправлено файлов: ' + ok + ' из ' + fl.length;
 };
 function closeView() { $('play').pause(); $('view').style.display = 'none'; }
-function fname(x) { const ext = /mp4/.test(x.blob.type) ? 'mp4' : 'webm'; return `${CUR ? CUR.name : 'arman'}_${x.part}_dubl${x.n}.${ext}`; }
+function fname(x) { const ext = /mp4/.test(x.blob.type) ? 'mp4' : 'webm'; return `${x.sc || (CUR ? CUR.name : 'arman')}_${x.part}_dubl${x.n}.${ext}`; }
 $('rec').onclick = () => run(true);
 $('try').onclick = () => run(false);
 $('again').onclick = () => run(true);
@@ -635,6 +649,24 @@ $('redo').onclick = () => { const again = rec !== null || running; cancel(); if 
 $('part').onchange = build;
 $('save').onclick = () => { const a = document.createElement('a'); a.href = view.url; a.download = fname(view); a.click(); };
 $('share').onclick = async () => { const f = new File([view.blob], fname(view), { type: view.blob.type }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: (CUR ? CUR.title : 'Арман') + ' — дубль ' + view.n }); } catch (e) {} } else $('save').onclick(); };
-build();
+function loadScript(id) {
+  CUR = SCRIPTS[id] || null;
+  if (CUR) { let t = 0; L = CUR.lines.map((x) => { const d = Math.round((x.split(/\s+/).length / 2.5 + 0.5) * 10) / 10; const r = [t, Math.round((t + d) * 10) / 10, x]; t = r[1]; return r; }); document.documentElement.lang = CUR.lang; document.title = 'Суфлёр — ' + CUR.title; }
+  else L = L0;
+  END = L[L.length - 1][1]; HOOK = L[0][1]; W = mkW(); SPK = 'rec-speed:' + (id || '');
+  if (CUR) $('part').innerHTML = `<option value="all">Всё подряд (0–${fmt(END)} с)</option><option value="hook">1. Хук (0–${fmt(HOOK)} с)</option><option value="main">2. Основная часть (${fmt(HOOK)}–${fmt(END)} с)</option>`;
+  try { $('speed').value = localStorage.getItem(SPK) || '1'; } catch (e) { /* */ }
+  lastI = -2; build();
+}
+// сценарии той же серии (st1, st1h, st2… / sit, sith) — в выпадающем списке, без перезагрузки
+const S0 = new URLSearchParams(location.search).get('s'), grp = (k) => String(k || '').replace(/\d*h?$/, '');
+const SER = Object.keys(SCRIPTS).filter((k) => S0 && grp(k) === grp(S0));
+if (SER.length > 1) {
+  $('scr').innerHTML = SER.map((k) => `<option value="${k}">${SCRIPTS[k].title}</option>`).join(''); $('scr').value = S0;
+  const go = (k) => { if (running || !SCRIPTS[k]) return; $('scr').value = k; loadScript(k); history.replaceState(null, '', '?s=' + k); };
+  $('scr').onchange = () => go($('scr').value);
+  $('next').onclick = () => go(SER[SER.indexOf($('scr').value) + 1] || SER[0]);
+} else $('scr').parentNode.style.display = 'none';
+loadScript(S0);
 </script>
 </body></html>
