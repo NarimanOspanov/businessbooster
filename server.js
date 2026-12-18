@@ -6084,6 +6084,15 @@ async function instaPublish(acc, f) {
         slides.forEach((b, i) => fs.writeFileSync(path.join(INSTA_IMG_DIR, tok, i + ".jpg"), b));
       } catch (e) { console.log("[insta] img to disk: " + e.message); }
       const urls = slides.map((_, i) => PUBLIC_URL + "/api/insta/img/" + tok + "/" + i + ".jpg");
+      // 18.12.2026: insta.reel_only=1 — карусель не выкладываем, только ролик (пробный при insta.reel_trial=1).
+      // Пост считается вышедшим по ролику: media_id поста = media_id ролика, «+» под ним даёт этот номер.
+      if (String((await db.configGet(["insta.reel_only"]).catch(() => ({})))["insta.reel_only"] || "") === "1") {
+        const rr = await instaReelAfter(a, fc, slides, tok, code, false, 3, true);
+        if (!rr) throw new Error("ролик не вышел");
+        await db.instaPostFinish(code, { status: "published", mediaId: rr.mediaId, permalink: rr.permalink, caption: rr.caption });
+        instaDropCandidate(acc, f.id);
+        return Object.assign({ code: code }, rr);
+      }
       const r = await INSTA.publishCarousel(a.ig_user_id, a.token, urls, cap);
       await db.instaPostFinish(code, { status: "published", mediaId: r.mediaId, permalink: r.permalink, caption: cap });
       // Reels к каждому посту (app_config insta.reel_each=1): собираем и
@@ -6125,7 +6134,7 @@ async function instaHidePrice() {
 // Без голоса ролик не выкладываем (18–19.10 так вышли 6 роликов с одной
 // музыкой): ждём час и пробуем снова, до 3 раз, потом — уведомление админам.
 let instaReelBusy = false;
-async function instaReelAfter(a, fc, slides, tok, code, tell, attempt) {
+async function instaReelAfter(a, fc, slides, tok, code, tell, attempt, only) {
   attempt = attempt || 1;
   if (instaReelBusy) { console.log("[insta] reel " + code + ": предыдущий ролик ещё собирается — пропускаем"); return; }
   instaReelBusy = true;
@@ -6165,15 +6174,21 @@ async function instaReelAfter(a, fc, slides, tok, code, tell, attempt) {
     hit.at = Date.now(); hit.video = mp4; instaImgs.set(tok, hit);
     try { fs.mkdirSync(path.join(INSTA_IMG_DIR, tok), { recursive: true }); fs.writeFileSync(path.join(INSTA_IMG_DIR, tok, "reel.mp4"), mp4); } catch { /* из памяти тоже отдадим */ }
     const cap = REEL.reelCaption(fc, INSTA.hashtags(fc, a.acc));
-    const r = await INSTA.publishReel(a.ig_user_id, a.token, PUBLIC_URL + "/api/insta/vid/" + tok + ".mp4", cap, true);
+    const trial = await instaReelTrial();
+    const r = await INSTA.publishReel(a.ig_user_id, a.token, PUBLIC_URL + "/api/insta/vid/" + tok + ".mp4", cap, !trial, null, trial);
     await db.instaPostReel(code, r.mediaId, r.permalink);
     console.log("[insta] reel " + code + " → " + (r.permalink || r.mediaId));
     if (tell) notifyTelegram("🎬 Instagram: ролик к посту № " + code + " вышел" + (r.permalink ? "\n" + r.permalink : ""));
     await instaReelKk(a, fc, kkSlides, code, tell);
+    return Object.assign({ caption: cap }, r);
   } catch (e) {
     console.log("[insta] reel " + code + ": " + e.message);
-    notifyTelegram("🎬 Instagram: ролик к посту № " + code + " не вышел (карусель вышла): " + String(e.message).slice(0, 200));
+    notifyTelegram("🎬 Instagram: ролик к посту № " + code + " не вышел" + (only ? "" : " (карусель вышла)") + ": " + String(e.message).slice(0, 200));
   } finally { instaReelBusy = false; }
+}
+// Ролики квартир пробными (trial: только не подписчикам, без сетки профиля) — app_config insta.reel_trial=1.
+async function instaReelTrial() {
+  return String((await db.configGet(["insta.reel_trial"]).catch(() => ({})))["insta.reel_trial"] || "") === "1";
 }
 // Казахская пара ролика (app_config insta.reel_kk=1): те же кадры, последний —
 // казахский призыв; голос insta.reel_voice_kk (по умолчанию Kore — без акцента),
@@ -6193,7 +6208,8 @@ async function instaReelKk(a, fc, reelSlides, code, tell) {
     instaImgs.set(tok, { at: Date.now(), slides: [], video: mp4 });
     try { fs.mkdirSync(path.join(INSTA_IMG_DIR, tok), { recursive: true }); fs.writeFileSync(path.join(INSTA_IMG_DIR, tok, "reel.mp4"), mp4); } catch { /* из памяти тоже отдадим */ }
     const cap = REEL.reelCaption(fc, INSTA.hashtags(fc, a.acc), "kk");
-    const r = await INSTA.publishReel(a.ig_user_id, a.token, PUBLIC_URL + "/api/insta/vid/" + tok + ".mp4", cap, true);
+    const trial = await instaReelTrial();
+    const r = await INSTA.publishReel(a.ig_user_id, a.token, PUBLIC_URL + "/api/insta/vid/" + tok + ".mp4", cap, !trial, null, trial);
     await db.instaPostReelKk(code, r.mediaId, r.permalink);
     console.log("[insta] reel kk " + code + " → " + (r.permalink || r.mediaId));
     if (tell) notifyTelegram("🎬 Instagram: казахский ролик к посту № " + code + " вышел" + (r.permalink ? "\n" + r.permalink : ""));
@@ -6224,11 +6240,14 @@ const INSTA_SLOTS = { 1: [19], 2: [10, 19], 3: [9, 14, 20], 4: [9, 11, 19, 21], 
 // привязка постов, выложенных руками, стоят ноль и должны идти дальше —
 // токен иначе просто умрёт через 60 дней, и включать будет нечего.
 // Ручная публикация через /api/insta/publish работает как раньше.
-const INSTA_AUTOPOST = false;
+// 18.12.2026: снова включается настройкой app_config insta.autopost=1 (читается каждый тик) —
+// пробуем квартиры пробными рилсами (insta.reel_only=1 + insta.reel_trial=1).
+let INSTA_AUTOPOST = false;
 
 let instaPrunedAt = 0;
 async function instaTick() {
   instaGc();
+  INSTA_AUTOPOST = String((await db.configGet(["insta.autopost"]).catch(() => ({})))["insta.autopost"] || "") === "1";
   if (Date.now() - instaPrunedAt > 86400e3) {
     instaPrunedAt = Date.now();
     db.instaDmPrune().then((n) => { if (n) console.log("[insta] удалено старых запросов: " + n); }).catch(() => {});
@@ -6588,7 +6607,8 @@ async function instaPostLabel(post, listingId) {
 function instaPhoneText(f, phones, code) {
   const gone = f.storage && f.storage !== "live" ? "\n\n⚠️ Объявление уже снято — возможно, квартиру продали." : "";
   return "📞 Номер хозяина:\n" + phones.map(instaPhoneFmt).join("\n") + "\n\n🏠 " + (code ? (typeof code === "string" ? code : "Пост № " + code) + ": " : "") + instaFlatLine(f) + gone +
-    "\n\nПишите или звоните хозяину напрямую. Новые квартиры от хозяев каждый день у нас в профиле 🔑";
+    "\n\nПишите или звоните хозяину напрямую. Новые квартиры от хозяев каждый день у нас в профиле 🔑" +
+    "\n\n💼 Ищете работу на удалёнку? Свежие вакансии каждый день — в Телеграм-канале «Казахстан на удалёнке»: https://t.me/+7TBNkYdyOo43YjYy";
 }
 
 // Секрет приложения Instagram — для проверки подписи событий
