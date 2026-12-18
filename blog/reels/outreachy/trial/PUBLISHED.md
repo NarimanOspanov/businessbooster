@@ -44,3 +44,9 @@ Important dates (6–13 февраля 2026), у J ещё страница eligi
 | J | 16.12 10:26 | «Если хочешь в IT без опыта — смотри» (№42, обращение) / хук C | Outreachy → для кого → 3 мес (eligibility) → $ → код → наборы, ×1.12 | 34 с | https://www.instagram.com/reel/DhAYxIpooGw/ |
 
 Раскадровки: src/tmpH…K/sheet.jpg (глаза не обрезаны, верх читаем). Проверить через сутки: просмотры и пересылки на охват.
+
+## 17.12 — перекомбинация хита F (37K) + уникализация, в один день с ДОДО
+| id | что | время (UTC) | ссылка |
+|---|---|---|---|
+| F2_u1 | хук D, сплит, тело O→C→M→R→I→T, CTA без ТГ, ×1.15, uniq | 06:57 | https://www.instagram.com/reel/DhClhGJBU7V/ |
+| F3_u1 | хук D, коротко O→C→M→T→CTA, ×1.2, 25 с, uniq | 07:35 | https://www.instagram.com/reel/DhCp2ZGtJwe/ |

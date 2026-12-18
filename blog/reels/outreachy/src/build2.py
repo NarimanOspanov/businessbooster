@@ -21,6 +21,16 @@ V = {
     'G': dict(lay='face', speed=1.20, hook=[('stj_d1', 20, 30, set())],
               body=[('stj_d1', 0, 19, set()), ('stj_d1', 31, 39, set()), ('stj_d1', 52, 70, CUT), ('stjcta_d1', 0, 12, set())],
               title='Платят $7 000.\\NКод — не обязателен'),
+    # 17.12: F залетел (37K) — тот же хук D и тот же сплит, тело в другом порядке, CTA без Телеграм-канала, ×1.15 (+ уникализация uniq.py)
+    'F2': dict(lay='split', speed=1.15, hook=[('stjh_d1', 40, 54, set())],
+               body=[('stj_d1', 0, 8, set()), ('stj_d1', 27, 39, set()), ('stj_d1', 20, 26, set()), ('stj_d1', 9, 19, set()), ('stj_d1', 40, 51, set()), ('stj_d1', 52, 70, CUT), ('stjcta_d1', 0, 12, {1, 2}), ('stjcta_d1', 28, 28, set())],
+               title='Пока все на HeadHunter —\\N$7 000 за стажировку',
+               scenes=[('O', r'^называется$'), ('C', r'^код$'), ('M', r'^за$'), ('R', r'^три$'), ('I', r'^программа$'), ('T', r'^наборы$'), ('H', r'^напиши$')]),
+    # 17.12: короткая F — хук D, Outreachy → код не нужен → $7000 → наборы → «Напиши СТАЖ», ×1.2
+    'F3': dict(lay='split', speed=1.20, hook=[('stjh_d1', 40, 54, set())],
+               body=[('stj_d1', 0, 8, set()), ('stj_d1', 27, 39, set()), ('stj_d1', 20, 26, set()), ('stj_d1', 52, 70, CUT), ('stjcta_d1', 0, 12, {1, 2})],
+               title='Пока все на HeadHunter —\\N$7 000 за стажировку',
+               scenes=[('O', r'^называется$'), ('C', r'^код$'), ('M', r'^за$'), ('T', r'^наборы$'), ('H', r'^напиши$')]),
 }
 SCENES = [('O', r'^называется$'), ('R', r'^три$'), ('M', r'^за$'), ('C', r'^код$'), ('I', r'^программа$'),
           ('T', r'^наборы$'), ('H', r'^напиши$'), ('G', r'^вакансии$')]
@@ -62,7 +72,7 @@ def build(vid):
     if cfg['lay'] == 'split':
         low = lambda t: t.strip('.,:;«»—!?').lower()
         st, j = [], 0
-        for key, rx in SCENES:
+        for key, rx in cfg.get('scenes', SCENES):
             hit = next((k for k in range(j, len(ws)) if ws[k][0] >= S - 0.05 and re.search(rx, low(ws[k][2]))), None)
             if hit is None: raise SystemExit(f'{vid}: нет слова для сцены {key}')
             j = hit + 1; st.append((key, ws[hit][0] - S))
