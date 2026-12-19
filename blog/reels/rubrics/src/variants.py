@@ -137,3 +137,19 @@ V.update({
                          (r'^набор$', S(WB, 'Why Apply?', '📅 набор: середина января – середина февраля')),
                          END(WB)]},
 })
+
+# 19.12: «4 сайта, где только 100% удалёнка» (QUEUE №4, дубли sites4 18.12) — кодовое слово ВАКАНСИИ (гид NVK, подпись с «4 сайта»).
+WWR = 'https://weworkremotely.com/'; ROK = 'https://remoteok.com/'; RMT = 'https://remotive.com/'; WN = 'https://www.workingnomads.com/jobs'
+SIT = lambda: [(r'^первый$', S(WWR, 'jobs posted', '🌍 We Work Remotely — старейшая доска удалёнки')),
+               (r'^второй$', S(ROK, '$95k - $169k', '💵 Remote OK — фильтр по зарплате и стране')),
+               (r'^третий$', S(RMT, 'Get early access to thousands of remote jobs from vetted companies.', '✅ Remotive — вакансии проверяют вручную')),
+               (r'^четв', S(WN, '', '🗂 Working Nomads — по профессиям + рассылка')),
+               (r'^но$', S(WN, '', '📲 всё в одном Telegram-канале')),
+               END(WN)]
+SI = lambda lay, hook, title, **k: dict({'speed': 1.15, **k}, lay=lay, title=title, hook=hook, body=dict(take='sit2'),
+                                        cta=cta('ВАКАНСИИ', 'пришлю ссылку на канал'), scenes=SIT())
+V.update({
+    'si_A': SI('pip', dict(take='sith1', **{'from': 'Ищешь удалёнку', 'to': 'реально ищут.'}), 'Ищешь удалёнку на hh?\\NВот где её реально ищут'),
+    'si_B': SI('split', dict(take='sith1', **{'from': 'Четыре сайта,', 'to': 'удалёнка.'}), '4 сайта,\\Nгде только 100% удалёнка'),
+    'si_C': SI('alt', dict(take='sith1', **{'from': 'Сохрани,', 'to': 'удалённой работой.'}), 'Сохрани:\\N4 сайта с удалёнкой', speed=1.2),
+})
