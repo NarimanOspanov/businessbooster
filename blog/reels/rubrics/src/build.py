@@ -90,8 +90,10 @@ def build(vid):
                'NOTE': 12 if lay == 'split' else ('top' if lay == 'pip' else 300)}
         if lay == 'pip': rec['FOCUSY'] = 250
         json.dump(rec, open(T + '/rec.json', 'w', encoding='utf-8'), ensure_ascii=False)
+        if cfg.get('cards'): rec['TAG'] = cfg.get('tag', '')
+        json.dump(rec, open(T + '/rec.json', 'w', encoding='utf-8'), ensure_ascii=False)
         if not (os.environ.get('REUSE') and os.path.exists(T + '/web.mp4')):
-            subprocess.run(['node', HERE + '/web.js', T], check=True)
+            subprocess.run(['node', HERE + ('/cards.js' if cfg.get('cards') else '/web.js'), T], check=True)
     # субтитры
     FIX = cfg.get('fix', [])
     def fix(t):
