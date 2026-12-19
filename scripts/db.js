@@ -4666,12 +4666,12 @@ async function instaCommentEventsToRemind() {
       AND tap_at BETWEEN DATEADD(hour, -23, SYSUTCDATETIME()) AND DATEADD(hour, -20, SYSUTCDATETIME())`)).recordset;
 }
 // @nariman_ovv (10.12.2026): нажал кнопку гида, но не подписался — напоминаем через 2–22 ч после нажатия (пока открыто окно 24 ч)
-async function instaNarimanToRemind() {
+async function instaNarimanToRemind(acc) {
   const pool = await getPool();
   await ensureInsta();
-  return (await pool.request().query(`
+  return (await pool.request().input("acc", sql.NVarChar(20), acc || "nariman").query(`
     SELECT comment_id, igsid, note FROM dbo.insta_comment_events
-    WHERE acc = 'nariman' AND status = 'asked' AND reminded IS NULL AND igsid IS NOT NULL
+    WHERE acc = @acc AND status = 'asked' AND reminded IS NULL AND igsid IS NOT NULL
       AND tap_at BETWEEN DATEADD(hour, -22, SYSUTCDATETIME()) AND DATEADD(hour, -2, SYSUTCDATETIME())`)).recordset;
 }
 async function instaCommentEventReminded(commentId) {

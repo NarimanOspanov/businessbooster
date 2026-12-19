@@ -2,7 +2,7 @@ const B='C:/Users/nariman_ospanov/Downloads/bbooster/';const db=require(B+'scrip
 const O='C:/Users/nariman_ospanov/Downloads/bbooster/blog/reels/rubrics/out/';const caps=require(O+'captions.json');
 const G='https://graph.instagram.com/v23.0';
 const call=async(m,u,p,t)=>{const q=new URLSearchParams({...p,access_token:t});const r=await fetch(G+u+(m==='GET'?'?'+q:''),m==='GET'?{}:{method:'POST',body:q});return r.json();};
-(async()=>{const a=(await db.instaAccounts()).find(x=>x.acc==='nariman');
+(async()=>{const a=(await db.instaAccounts()).find(x=>x.acc===(process.env.IG_ACC||'nariman'));
 for(const n of process.argv.slice(2)){
  const name='reels/trial/rub_'+n+'_'+Date.now()+'.mp4';
  await blob.put(name,fs.readFileSync(O+n+'.mp4'),'video/mp4');

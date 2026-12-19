@@ -6880,6 +6880,8 @@ async function narimanGive(acct, igsid, cid, g, why) {
   await narimanSendGive((t, b, bt) => INSTA.sendMessage(acct.ig_user_id, acct.token, igsid, t, b, bt), g, "");
   if (cid) await db.instaCommentEventSet(cid, "sent", g.name + " отправлен(ы)" + (why ? " (" + why + ")" : "")).catch(() => {});
 }
+// @nariman_ovv и @remotelife_kz (19.12.2026): одни и те же рилсы, кодовые слова и гиды
+const NARIMAN_LIKE = new Set(["nariman", "remotelife"]);
 async function instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, fromId) {
   const byWord = NARIMAN_GUIDES.find((g) => g.word.test(text));
   if (!INSTA.isPlus(text) && !byWord) { await db.instaCommentEventSet(cid, "skipped", "не «+» и не кодовое слово").catch(() => {}); return; }
@@ -6926,7 +6928,7 @@ async function instaHookComment(e, v, accs, cfg, verified) {
   const fresh = await db.instaCommentEventAdd({ commentId: cid, acc: acct.acc, mediaId: mediaId, username: uname, text: text, status: "seen" }).catch(() => false);
   if (!fresh) return; // повтор события — уже обработали
   if (acct.acc === "openschool") return instaHookOpenSchool(acct, cid, uname, mediaId, text, cfg, verified);
-  if (acct.acc === "nariman") return instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, v.from && v.from.id);
+  if (NARIMAN_LIKE.has(acct.acc)) return instaHookNariman(acct, cid, uname, mediaId, text, cfg, verified, v.from && v.from.id);
   // Бесплатная консультация: слово «консультация» под любым нашим постом или
   // любой комментарий под постом-приманкой (app_config insta.consult_posts —
   // id постов через запятую).
@@ -7020,7 +7022,7 @@ async function instaHookMessage(e, m, accs, cfg, verified) {
   // 14.12.2026: кнопка внутри сообщения (button template) приходит как m.postback, а не как quick_reply
   const payload = (msg.quick_reply && msg.quick_reply.payload) || (m.postback && m.postback.payload) || "";
   // @nariman_ovv: кнопка «Получить промпты» / «Я подписался» или текст про промпты.
-  const nAcct = accs.find((x) => x.acc === "nariman" && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
+  const nAcct = accs.find((x) => NARIMAN_LIKE.has(x.acc) && [String(e.id), String((m.recipient || {}).id)].includes(String(x.ig_user_id)));
   const nText = String(msg.text || ""), nWord = NARIMAN_GUIDES.find((g) => g.word.test(nText));
   // 08.12.2026: ключ кнопки — любой из NARIMAN_GUIDES (раньше был список NPR|CR|CL, и кнопки NPD/NST молча не работали)
   const pKey = payload.slice(0, 3), pGuide = /^N[A-Z]{2}:/.test(payload) && NARIMAN_GUIDES.some((g) => g.key === pKey);
@@ -7220,9 +7222,10 @@ async function instaHookRemind() {
 async function instaNarimanRemind() {
   const cfg = await instaHookCfg();
   if (!cfg.reply) return;
-  const acct = (await db.instaAccounts()).find((x) => x.acc === "nariman");
-  if (!acct || !acct.token) return;
-  for (const ev of await db.instaNarimanToRemind()) {
+  for (const acct of (await db.instaAccounts()).filter((x) => NARIMAN_LIKE.has(x.acc) && x.token)) await instaNarimanRemindAcc(acct, cfg);
+}
+async function instaNarimanRemindAcc(acct, cfg) {
+  for (const ev of await db.instaNarimanToRemind(acct.acc)) {
     await db.instaCommentEventReminded(ev.comment_id);
     const g = NARIMAN_GUIDES.find((x) => String(ev.note || "").startsWith(x.name));
     if (!g) continue;
@@ -9150,7 +9153,8 @@ http
     // Instagram: страница, куда владелец вставляет токен из Meta-кабинета (сам токен подтверждает владельца —
     // принимаем только токен нужного аккаунта или того же id). Токен сразу продлевается и ложится в
     // dbo.insta_accounts, наружу не отдаётся. /api/os/insta — @ent_quiz_kz (acc openschool), /api/me/insta — @nariman_ovv (acc nariman, 30.11.2026).
-    const IG_CONNECT = { "/api/os/insta": { acc: "openschool", user: "ent_quiz_kz" }, "/api/me/insta": { acc: "nariman", user: "nariman_ovv" } };
+    const IG_CONNECT = { "/api/os/insta": { acc: "openschool", user: "ent_quiz_kz" }, "/api/me/insta": { acc: "nariman", user: "nariman_ovv" },
+      "/api/rl/insta": { acc: "remotelife", user: "remotelife_kz" } }; // 19.12.2026: второй аккаунт про удалёнку — те же рилсы и кодовые слова
     if (IG_CONNECT[urlPath]) {
       const C = IG_CONNECT[urlPath];
       const send = (code, obj) => { res.writeHead(code, { "Content-Type": MIME[".json"], "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
