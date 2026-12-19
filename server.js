@@ -6418,10 +6418,15 @@ if (process.env.WEBSITE_SITE_NAME || process.env.INSTA_AUTO === "1") {
   // Обход «можно в ипотеку» существует только затем, чтобы у автопостинга были
   // кандидаты. Постинга нет — и обходить незачем: это две сотни страниц Крыши
   // на каждый район каждые три часа, то есть лишние отказы от неё впустую.
-  if (INSTA_AUTOPOST) {
-    setTimeout(() => instaMortgageSweep().catch((e) => console.log("[insta] mortgage: " + e.message)), 60e3).unref();
-    setInterval(() => instaMortgageSweep().catch((e) => console.log("[insta] mortgage: " + e.message)), 3 * 3600e3).unref();
-  } else {
+  // 19.12.2026: флаг автопостинга теперь в app_config (insta.autopost) и читается в instaTick, а здесь при старте он
+  // всегда false — обход не запускался, кандидатов не было, и с 18.12 не вышло ни одного поста. Проверяем настройку сами.
+  const sweepIfOn = async () => {
+    const on = String((await db.configGet(["insta.autopost"]).catch(() => ({})))["insta.autopost"] || "") === "1";
+    if (on) await instaMortgageSweep();
+  };
+  setTimeout(() => sweepIfOn().catch((e) => console.log("[insta] mortgage: " + e.message)), 150e3).unref();
+  setInterval(() => sweepIfOn().catch((e) => console.log("[insta] mortgage: " + e.message)), 3 * 3600e3).unref();
+  if (!INSTA_AUTOPOST) {
     console.log("[insta] автопостинг выключен (INSTA_AUTOPOST=false) — ни карусели, ни ролики не выходят сами; токен продлевается, ручная публикация работает");
   }
 }
