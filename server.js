@@ -5674,6 +5674,19 @@ function buildGoogleFeed(slug, origin) {
 // Картинки для Instagram отдаём сами по одноразовой ссылке: API берёт их
 // по URL, пока собирает контейнеры, после этого они не нужны.
 const INSTA = require("./scripts/insta.js");
+// 19.12.2026: у @remotelife_kz свои пригласительные ссылки в TG-каналы (чтобы считать приход с этого аккаунта).
+// Подменяем ссылки @nariman_ovv во всех исходящих сообщениях этого аккаунта — тексты гидов общие.
+const IG_TG_LINKS = { "17841454864550592": { "https://t.me/+7TBNkYdyOo43YjYy": "https://t.me/+mcKe4-D93yYyZmRi", "https://t.me/+2yC-l3_jb7NhZGJi": "https://t.me/+owt_hOtgwwIwMzky" } };
+function igTgSwap(v, m) {
+  if (typeof v === "string") { for (const k in m) v = v.split(k).join(m[k]); return v; }
+  if (Array.isArray(v)) return v.map((x) => igTgSwap(x, m));
+  if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = igTgSwap(v[k], m); return o; }
+  return v;
+}
+for (const fn of ["sendMessage", "privateReply"]) {
+  const orig = INSTA[fn];
+  INSTA[fn] = (uid, ...rest) => { const m = IG_TG_LINKS[String(uid)]; return orig(uid, ...(m ? igTgSwap(rest, m) : rest)); };
+}
 // Публичный ответ под комментарием, когда написали в директ: сообщение от незнакомого
 // аккаунта часто лежит в «Запросах» — подсказываем, где искать (текст выбрал владелец).
 const INSTA_DM_SENT = "Ответили в директ 📩 Если сообщения нет — проверьте папку «Запросы»";
